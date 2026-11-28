@@ -38,9 +38,17 @@ export class VolcEngineVideoAdapter implements VideoProviderAdapter {
   provider = 'volcengine'
 
   buildGenerateRequest(config: AIConfig, record: VideoGenerationRecord): ProviderRequest {
+    // const model = record.model || config.model || DEFAULT_MODEL
+    // if (!model.startsWith(SEEDANCE2_MODEL_PREFIX)) {
+    //   throw new Error(`仅支持 Seedance 2.0 系列模型（${SEEDANCE2_MODEL_PREFIX}-*），当前: ${model}`)
+    // }
     const model = record.model || config.model || DEFAULT_MODEL
-    if (!model.startsWith(SEEDANCE2_MODEL_PREFIX)) {
-      throw new Error(`仅支持 Seedance 2.0 系列模型（${SEEDANCE2_MODEL_PREFIX}-*），当前: ${model}`)
+    const isSupportedModel =
+      model.startsWith(SEEDANCE2_MODEL_PREFIX) ||
+      model === 'doubao-seedance-2.0'
+
+    if (!isSupportedModel) {
+      throw new Error(`不支持的 Seedance 模型名称：${model}`)
     }
 
     const prompt = (record.prompt || '').trim()
@@ -70,19 +78,36 @@ export class VolcEngineVideoAdapter implements VideoProviderAdapter {
       content.push({ type: 'audio_url', audio_url: { url }, role: 'reference_audio' })
     }
 
+    // const body: any = {
+    //   model,
+    //   content,
+    //   generate_audio: record.generateAudio !== 0 && record.generateAudio !== false,
+    //   ratio: record.aspectRatio || 'adaptive',
+    //   duration: this.normalizeDuration(record.duration),
+    //   // Seedance 2.0 仅 480p/720p 两档，1080p 收敛到 720p
+    //   resolution: record.resolution === '480p' ? '480p' : '720p',
+    //   watermark: false,
+    // }
+    // 临时验证纯文生视频：本次不发送角色、场景等参考素材
     const body: any = {
       model,
-      content,
-      generate_audio: record.generateAudio !== 0 && record.generateAudio !== false,
-      ratio: record.aspectRatio || 'adaptive',
+      prompt,
+      mode: 'text-to-video',
+      aspect_ratio: record.aspectRatio || '16:9',
       duration: this.normalizeDuration(record.duration),
-      // Seedance 2.0 仅 480p/720p 两档，1080p 收敛到 720p
       resolution: record.resolution === '480p' ? '480p' : '720p',
-      watermark: false,
+      generate_audio: record.generateAudio !== 0 && record.generateAudio !== false,
+    }
+
+    if (refImages.length || refVideos.length || refAudios.length) {
+      console.warn(
+        '[VideoAdapter] 当前使用纯文生视频，已绑定的参考图片、视频和音频不会发送'
+      )
     }
 
     return {
-      url: joinProviderUrl(config.baseUrl, '/api/v3', '/contents/generations/tasks'),
+      // url: joinProviderUrl(config.baseUrl, '/api/v3', '/contents/generations/tasks'),
+      url: `${config.baseUrl.replace(/\/+$/, '')}/videos`,
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -106,7 +131,8 @@ export class VolcEngineVideoAdapter implements VideoProviderAdapter {
 
   buildPollRequest(config: AIConfig, taskId: string): ProviderRequest {
     return {
-      url: joinProviderUrl(config.baseUrl, '/api/v3', `/contents/generations/tasks/${taskId}`),
+      // url: joinProviderUrl(config.baseUrl, '/api/v3', `/contents/generations/tasks/${taskId}`),
+      url: `${config.baseUrl.replace(/\/+$/, '')}/videos/${encodeURIComponent(taskId)}`,
       method: 'GET',
       headers: {
         'Authorization': `Bearer ${config.apiKey}`,
@@ -117,7 +143,8 @@ export class VolcEngineVideoAdapter implements VideoProviderAdapter {
 
   parsePollResponse(result: any): VideoPollResponse {
     const status = result.status
-    if (status === 'succeeded') {
+    // if (status === 'succeeded') {
+    if (status === 'succeeded' || status === 'completed') {
       const videoUrl = result.video_url || result.content?.video_url || result.data?.video_url
       return {
         status: 'completed',

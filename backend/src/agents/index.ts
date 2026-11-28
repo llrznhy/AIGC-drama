@@ -328,10 +328,27 @@ async function getModel(fileModel: string | undefined, modelOverride?: string, t
     return googleProvider(modelName)
   }
 
-  const provider = createOpenAI({
+  // const provider = createOpenAI({
+  //   baseURL: resolvedBaseURL,
+  //   apiKey: textConfig.apiKey,
+  //   fetch: fetchImpl,
+  // } as any)
+    const provider = createOpenAI({
     baseURL: resolvedBaseURL,
     apiKey: textConfig.apiKey,
-    fetch: fetchImpl,
+    fetch: async (input: any, init: any) => {
+      const send = fetchImpl || fetch
+      const response = await send(input, init)
+
+      console.log('[TextAPI] HTTP:', response.status)
+
+      if (!response.ok) {
+        const detail = await response.clone().text()
+        console.error('[TextAPI] error body:', detail.slice(0, 4000))
+      }
+
+      return response
+    },
   } as any)
   return provider.chat(modelName)
 }

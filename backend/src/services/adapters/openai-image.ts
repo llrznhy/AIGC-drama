@@ -45,6 +45,13 @@ export class OpenAIImageAdapter implements ImageProviderAdapter {
       body.response_format = 'url'
     }
 
+    // Seedream 先使用已验证成功的最简请求参数
+    if (String(body.model).startsWith('doubao-seedream-')) {
+      delete body.size
+      delete body.n
+      delete body.response_format
+    }
+
     return {
       url: joinProviderUrl(config.baseUrl, '/v1', '/images/generations'),
       method: 'POST',
