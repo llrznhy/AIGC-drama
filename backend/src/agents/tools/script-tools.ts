@@ -11,8 +11,8 @@ import { getEpisodeId } from '../context.js'
 import { getBannedWords, applyBannedWords } from '../../services/app-settings.js'
 
 /** 屏蔽词规则（随读取工具一起返回给改写 Agent）；没有配置时不返回 */
-function bannedWordsPayload() {
-  const list = getBannedWords()
+async function bannedWordsPayload() {
+  const list = await getBannedWords()
   if (!list.length) return {}
   return {
     banned_words: list,
@@ -79,7 +79,7 @@ const saveScript = createTool({
     const episodeId = getEpisodeId(context?.requestContext)
     if (!episodeId) return { error: 'Missing episodeId in request context' }
     // 屏蔽词兜底：有替换词的自动替换；仍残留无替换词的屏蔽词则拒绝保存，让 Agent 改写后重试
-    const checked = applyBannedWords(content)
+    const checked = await applyBannedWords(content)
     if (checked.remaining.length) {
       return {
         error: `剧本中仍包含屏蔽词：${checked.remaining.join('、')}。请把这些词换成不含它们的说法（保持剧情不变）后重新调用 save_script。`,

@@ -405,5 +405,4 @@ export const agentRegistry: Record<string, Agent> = Object.fromEntries(
       workspace: skillWorkspaces[type],
       skillsFormat: 'markdown',
     }),
-  ]),
-)
+  ]))

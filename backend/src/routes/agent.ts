@@ -56,7 +56,7 @@ app.post('/:type/chat', async (c) => {
     return badRequest(c, 'Agent 不存在')
   }
 
-  const requestContext = buildAgentRequestContext({
+  const requestContext = await buildAgentRequestContext({
     episodeId: episode_id,
     dramaId: drama_id,
     modelOverride: body.model || undefined,
@@ -68,8 +68,7 @@ app.post('/:type/chat', async (c) => {
   try {
     const result = await agent.generate(
       [{ role: 'user', content: message }],
-      { maxSteps: 20, requestContext },
-    )
+      { maxSteps: 20, requestContext })
 
     const elapsed = ((performance.now() - startTime) / 1000).toFixed(1)
     logTaskSuccess('Agent', agentType, { elapsedSeconds: elapsed })

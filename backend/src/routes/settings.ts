@@ -38,13 +38,13 @@ app.put('/tours-seen', async (c) => {
 })
 
 // GET /banned-words — AI 改写屏蔽词 [{ word, replace }]
-app.get('/banned-words', async (c) => success(c, { words: getBannedWords() }))
+app.get('/banned-words', async (c) => success(c, { words: await getBannedWords() }))
 
 // PUT /banned-words — 覆盖保存（body: { words: [{ word, replace? }] }）
 app.put('/banned-words', async (c) => {
   const body = await c.req.json().catch(() => null)
   if (!Array.isArray(body?.words)) return badRequest(c, 'words 必须是数组')
-  return success(c, { words: setBannedWords(body.words) })
+  return success(c, { words: await setBannedWords(body.words) })
 })
 
 export default app

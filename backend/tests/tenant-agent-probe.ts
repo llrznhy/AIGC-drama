@@ -8,8 +8,8 @@ import { storyboardTools } from '../src/agents/tools/storyboard-tools.js'
 import { sqlite } from '../src/db/index.js'
 const [tenant, ownDrama, ownEpisode, foreignDrama, foreignEpisode, foreignCharacter, foreignStoryboard] = process.argv.slice(2)
 await tenantContext.run({ tenantId: tenant }, async () => {
-  const own = { requestContext: buildAgentRequestContext({ dramaId: Number(ownDrama), episodeId: Number(ownEpisode) }) }
-  const foreign = { requestContext: buildAgentRequestContext({ dramaId: Number(foreignDrama), episodeId: Number(foreignEpisode) }) }
+  const own = { requestContext: await buildAgentRequestContext({ dramaId: Number(ownDrama), episodeId: Number(ownEpisode) }) }
+  const foreign = { requestContext: await buildAgentRequestContext({ dramaId: Number(foreignDrama), episodeId: Number(foreignEpisode) }) }
   const read = await (imagePromptTools.readCharacters.execute as any)({}, own)
   assert.ok(read.characters.length > 0)
   const denied = await (imagePromptTools.readCharacters.execute as any)({}, foreign)
@@ -18,5 +18,5 @@ await tenantContext.run({ tenantId: tenant }, async () => {
   assert.ok((await (scriptTools.readEpisodeScript.execute as any)({}, foreign)).error)
   assert.ok((await (storyboardTools.updateStoryboard.execute as any)({ storyboard_id: Number(foreignStoryboard), video_prompt: 'bad' }, own)).error)
 })
-sqlite.close()
+await sqlite.close()
 console.log('Agent 工具跨公司读写拒绝，当前公司读取通过')

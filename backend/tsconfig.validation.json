@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "declaration": false
+  },
+  "include": [
+    "src/**/*",
+    "scripts/pg-db.ts",
+    "scripts/password.ts",
+    "scripts/test-databases.ts",
+    "scripts/auth-db.ts",
+    "tests/database-config.test.ts",
+    "tests/postgres-import.test.ts",
+    "tests/tenant.test.ts",
+    "tests/tenant-server.test.ts",
+    "tests/tenant-agent-probe.ts",
+    "scripts/history-acceptance-prepare.ts",
+    "scripts/history-acceptance-server.ts",
+    "scripts/history-acceptance-browser.ts"
+  ]
+}

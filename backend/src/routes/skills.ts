@@ -81,8 +81,8 @@ description: ${description || ''}
 # ${name}
 
 Write your skill content here.
-`
-  await fsm().writeFile(skillFile(id), content, { recursive: true, overwrite: false })
+`;
+    await fsm().writeFile(skillFile(id), content, { recursive: true, overwrite: false })
   await refreshSkillWorkspaces()
   return success(c, { id, name, description: description || '' })
 })

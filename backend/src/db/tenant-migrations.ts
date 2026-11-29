@@ -7,7 +7,7 @@ export const HISTORY_TENANT = 'history-company'
 export const TENANT_TABLES = ['dramas','episodes','characters','scenes','props','storyboards',
   'episode_characters','episode_scenes','episode_props','storyboard_characters','storyboard_props',
   'ai_service_configs','sys_task','video_merges','assets'] as const
-const references: Record<string, Record<string, string>> = {
+export const tenantReferences: Record<string, Record<string, string>> = {
   episodes: { drama_id: 'dramas', image_config_id: 'ai_service_configs', video_config_id: 'ai_service_configs' },
   characters: { drama_id: 'dramas' }, scenes: { drama_id: 'dramas', episode_id: 'episodes' }, props: { drama_id: 'dramas' },
   storyboards: { episode_id: 'episodes', scene_id: 'scenes' },
@@ -39,7 +39,7 @@ export function migrateTenants(db: Database) {
       for (const operation of ['INSERT','UPDATE']) {
         const checks = [`SELECT CASE WHEN NEW.tenant_id IS NULL OR NOT EXISTS(SELECT 1 FROM tenants WHERE id=NEW.tenant_id AND kind='company') THEN RAISE(ABORT,'invalid tenant') END;`]
         if (operation === 'UPDATE') checks.push("SELECT CASE WHEN NEW.tenant_id IS NOT OLD.tenant_id THEN RAISE(ABORT,'immutable tenant') END;")
-        for (const [column, parent] of Object.entries(references[table] || {})) checks.push(
+        for (const [column, parent] of Object.entries(tenantReferences[table] || {})) checks.push(
           `SELECT CASE WHEN ${operation === 'UPDATE' ? `NEW."${column}" IS NOT OLD."${column}" AND ` : ''}NEW."${column}" IS NOT NULL AND NOT EXISTS(SELECT 1 FROM "${parent}" WHERE id=NEW."${column}" AND tenant_id=NEW.tenant_id) THEN RAISE(ABORT,'cross tenant reference') END;`)
         db.exec(`CREATE TRIGGER "guard_${table}_${operation}" BEFORE ${operation} ON "${table}" BEGIN ${checks.join('\n')} END`)
       }

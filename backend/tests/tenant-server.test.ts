@@ -1,3 +1,6 @@
+import { postgresConnection } from '../src/db/connection.js'
+import { migratePostgres } from '../src/db/postgres-migrations.js'
+import { importSqlite } from '../src/db/postgres-import.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
@@ -14,13 +17,15 @@ import { createAccount } from '../src/services/auth.js'
 import { signedMediaUrl } from '../src/services/media-signatures.js'
 import { tenantContext } from '../src/services/tenant-context.js'
 
-test('两家公司实际 HTTP 隔离、权限即时失效及并发模拟生图', { timeout: 60000 }, async () => {
+test((process.env.TEST_DB_DRIVER || 'sqlite') + '：两家公司实际 HTTP 隔离、权限即时失效及并发模拟生图', { timeout: 60000 }, async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'huobao-company-server-')), file = path.join(dir, 'test.sqlite3')
   const db = new Database(file)
   migrateAuth(db); initSqliteSchema(db)
   await createAccount(db, 'platform@example.test', 'platform-test-password', 'admin')
   migrateTenants(db)
   db.close()
+  const driver = process.env.TEST_DB_DRIVER || 'sqlite'
+  if (driver === 'postgres') { const target = await postgresConnection(process.env.POSTGRES_URL!); try { await migratePostgres(target); await importSqlite(file,target) } finally { await target.close() } }
   mkdirSync(path.join(dir, 'static')); mkdirSync(path.join(dir, 'frontend'))
   writeFileSync(path.join(dir, 'static', 'history.txt'), 'historical-media')
   writeFileSync(path.join(dir, 'frontend', 'index.html'), 'frontend fixture')
@@ -28,8 +33,10 @@ test('两家公司实际 HTTP 隔离、权限即时失效及并发模拟生图',
   const upstream = createServer((req, res) => {
     if (req.url === '/movie.mp4') { res.setHeader('Content-Type','video/mp4'); res.end(Buffer.from('000000186674797069736f6d0000000069736f6d6d703432','hex')); return }
     calls.push(req.headers.authorization || '')
-    req.resume()
-    req.on('end', () => { res.setHeader('Content-Type','application/json'); res.end(JSON.stringify(req.url === '/videos' ? {video_url:upstreamBase+'/movie.mp4'} : { data: [{ b64_json: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9S8AAAAASUVORK5CYII=' }] })) })
+    let payload = ''; req.on('data', chunk => payload += chunk)
+    req.on('end', () => {
+      if (payload.includes('older-writeback')) { setTimeout(() => { res.setHeader('Content-Type','application/json'); res.end(JSON.stringify({data:[{b64_json:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9S8AAAAASUVORK5CYII='}]})) },600); return }
+ res.setHeader('Content-Type','application/json'); res.end(JSON.stringify(req.url === '/videos' ? {video_url:upstreamBase+'/movie.mp4'} : { data: [{ b64_json: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9S8AAAAASUVORK5CYII=' }] })) })
   })
   await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', resolve))
   const upstreamBase = `http://127.0.0.1:${(upstream.address() as any).port}`
@@ -38,7 +45,7 @@ test('两家公司实际 HTTP 隔离、权限即时失效及并发模拟生图',
   const port = (listener.address() as any).port
   await new Promise<void>(resolve => listener.close(() => resolve()))
   const startService = () => spawn(process.execPath, ['--import','tsx','src/index.ts'], { cwd: process.cwd(), env: {
-    ...process.env, SQLITE_PATH: file, HUOBAO_DATA_DIR: dir, STORAGE_PATH: path.join(dir, 'static'), FRONTEND_DIST: path.join(dir, 'frontend'),
+    ...process.env, DB_DRIVER: driver, SQLITE_PATH: file, HUOBAO_DATA_DIR: dir, STORAGE_PATH: path.join(dir, 'static'), FRONTEND_DIST: path.join(dir, 'frontend'),
     DOTENV_CONFIG_PATH: path.join(dir, 'no-env-file'), MYSQL_AUTO_IMPORT: 'false', PORT: String(port),
   }, stdio: 'ignore' })
   let child = startService()
@@ -69,6 +76,12 @@ test('两家公司实际 HTTP 隔离、权限即时失效及并发模拟生图',
     for (const email of ['a@example.test','b@example.test','member@example.test','member-b@example.test']) {
       assert.equal((await request('/api/v1/auth/register', 'POST', { email, password: 'regular-test-password' })).status, 201)
     }
+    assert.equal((await request('/api/v1/dramas')).status,401)
+    assert.equal((await request('/api/v1/auth/register','POST',{email:'a@example.test',password:'regular-test-password'})).status,409)
+    assert.equal((await request('/api/v1/auth/login','POST',{email:'a@example.test',password:'wrong-test-password'})).status,401)
+    const temporary = await login('member-b@example.test')
+    assert.equal((await request('/api/v1/auth/logout','POST',{},temporary)).status,200)
+    assert.equal((await request('/api/v1/auth/me','GET',undefined,temporary)).status,401)
     const platform = await login('platform@example.test', 'platform-test-password')
     const a = await login('a@example.test'), b = await login('b@example.test'), member = await login('member@example.test')
     const memberB = await login('member-b@example.test')
@@ -109,7 +122,7 @@ test('两家公司实际 HTTP 隔离、权限即时失效及并发模拟生图',
     }
     const [fa, fb] = fixtures
     const probe = execFileSync(process.execPath, ['--import','tsx','tests/tenant-agent-probe.ts',ca.id,String(fa.drama.id),String(fa.episode.id),String(fb.drama.id),String(fb.episode.id),String(fb.character.id),String(fb.storyboard.id)], {
-      env: { ...process.env, SQLITE_PATH:file, HUOBAO_DATA_DIR:dir, STORAGE_PATH:path.join(dir,'static'), DOTENV_CONFIG_PATH:path.join(dir,'no-env-file') }, stdio:'pipe',
+      env: { ...process.env, DB_DRIVER:driver, SQLITE_PATH:file, HUOBAO_DATA_DIR:dir, STORAGE_PATH:path.join(dir,'static'), DOTENV_CONFIG_PATH:path.join(dir,'no-env-file') }, stdio:'pipe',
     })
     assert.match(probe.toString(), /Agent/)
     assert.equal((await data('/dramas','GET',undefined,platform)).items.length,0)
@@ -165,7 +178,7 @@ test('两家公司实际 HTTP 隔离、权限即时失效及并发模拟生图',
     for (const method of ['GET','HEAD']) assert.equal((await request(upload.url,method,undefined,memberB)).status,403)
     assert.equal((await request(upload.url)).status,401)
     const signingDb = new Database(file)
-    const signed = tenantContext.run({ tenantId:ca.id }, () => signedMediaUrl(signingDb,upload.path,base))
+    const signed = await tenantContext.run({ tenantId:ca.id }, () => signedMediaUrl(signingDb,upload.path,base))
     signingDb.close()
     assert.equal((await fetch(signed)).status,200)
     const forged = new URL(signed); forged.pathname = forged.pathname.replace(ca.id,cb.id)
@@ -189,6 +202,16 @@ test('两家公司实际 HTTP 隔离、权限即时失效及并发模拟生图',
     }
     assert.ok(calls.includes('Bearer synthetic-company-A-secret'))
     assert.ok(calls.includes('Bearer synthetic-company-B-secret'))
+    const older = await data('/tasks','POST',{type:'image',prompt:'older-writeback',character_id:fa.character.id,drama_id:fa.drama.id},a,201)
+    const newer = await data('/tasks','POST',{type:'image',prompt:'newer-writeback',character_id:fa.character.id,drama_id:fa.drama.id},a,201)
+    let newerPath = ''
+    for (let i=0;i<160;i++) {
+      const oldRow=await data('/tasks/'+older.id,'GET',undefined,a),newRow=await data('/tasks/'+newer.id,'GET',undefined,a)
+      if(oldRow.status==='completed' && newRow.status==='completed') { newerPath=newRow.localPath; break }
+      await new Promise(resolve=>setTimeout(resolve,50))
+    }
+    assert.ok(newerPath)
+    assert.equal((await data('/dramas/'+fa.drama.id,'GET',undefined,a)).characters.find((c:{id:number})=>c.id===fa.character.id).image_url,newerPath)
     const video = await data('/tasks','POST',{type:'video',prompt:'模拟视频',drama_id:fa.drama.id},member,201)
     let finished = false
     for(let i=0;i<400;i++) {
@@ -224,7 +247,10 @@ test('两家公司实际 HTTP 隔离、权限即时失效及并发模拟生图',
     // 模拟服务中断后留下的任务，重启按各自公司恢复，不能跨公司查询。
     const persisted = new Database(file)
     const recovered: number[] = []
-    for (const f of fixtures) recovered.push(Number(persisted.prepare("INSERT INTO sys_task(type,status,tenant_id,config_id,created_at,updated_at) VALUES('image','processing',?,?,?,?)").run(f.company.id,f.configs.image.id,new Date().toISOString(),new Date().toISOString()).lastInsertRowid))
+    if (driver === 'postgres') {
+      const pg = await postgresConnection(process.env.POSTGRES_URL!)
+      try { for (const f of fixtures) recovered.push((await pg.get<{id:number}>("INSERT INTO sys_task(type,status,tenant_id,config_id,created_at,updated_at) VALUES('image','processing',?,?,?,?) RETURNING id",[f.company.id,f.configs.image.id,new Date().toISOString(),new Date().toISOString()]))!.id) } finally { await pg.close() }
+    } else for (const f of fixtures) recovered.push(Number(persisted.prepare("INSERT INTO sys_task(type,status,tenant_id,config_id,created_at,updated_at) VALUES('image','processing',?,?,?,?)").run(f.company.id,f.configs.image.id,new Date().toISOString(),new Date().toISOString()).lastInsertRowid))
     persisted.close()
     child.kill(); await new Promise(resolve => child.once('exit',resolve))
     child = startService()
@@ -235,6 +261,13 @@ test('两家公司实际 HTTP 隔离、权限即时失效及并发模拟生图',
     assert.equal((await data(`/tasks/${recovered[0]}`,'GET',undefined,aNew)).status,'failed')
     assert.equal((await data(`/tasks/${recovered[1]}`,'GET',undefined,b)).status,'failed')
     assert.equal((await request(`/api/v1/tasks/${recovered[1]}`,'GET',undefined,aNew)).status,404)
+    const mbId = users.find((u: {email:string}) => u.email==='member-b@example.test').id
+    const bId = users.find((u: {email:string}) => u.email==='b@example.test').id
+    await data('/companies/'+cb.id+'/members/'+mbId,'PUT',{role:'owner'},b)
+    const removal = await Promise.all([[b,bId],[memberB,mbId]].map(async ([cookie,id]) => (await request('/api/v1/companies/'+cb.id+'/members/'+id,'DELETE',undefined,cookie)).status))
+    assert.deepEqual([...removal].sort(),[200,409])
+    const survivor = removal[0]===409 ? b : memberB
+    assert.equal((await data('/companies/'+cb.id+'/members','GET',undefined,survivor)).filter((m:{role:string})=>m.role==='owner').length,1)
   } finally {
     child.kill(); if (child.exitCode === null) await new Promise(resolve => child.once('exit',resolve))
     await new Promise<void>(resolve => upstream.close(() => resolve()))

@@ -18,18 +18,18 @@ const CHARACTER_IMAGE_SIZE = '1920x1080'
 // 用户上传的角色音色样本独立于生图和 AI 提取，跨剧集复用同一个角色绑定。
 app.post('/:id/voice', bodyLimit({ maxSize: AUDIO_MAX_BYTES + 64 * 1024,
   onError: c => badRequest(c, '音频文件大小不能超过 20MB'),
-}), async c => {
+}), async (c ) => {
   const id = Number(c.req.param('id'))
   if (!Number.isSafeInteger(id) || id <= 0) return badRequest(c, '角色编号无效')
   const condition = and(eq(schema.characters.id, id), isNull(schema.characters.deletedAt))
-  const char = db.select({ id: schema.characters.id }).from(schema.characters).where(condition).get()
+  const char = await db.select({ id: schema.characters.id }).from(schema.characters).where(condition).get()
   if (!char) return notFound(c, '角色不存在')
   let uploadedPath: string | undefined
   try {
     const body = await c.req.parseBody()
     const audio = await saveAudioUpload(body.file)
     uploadedPath = audio.path
-    const updated = db.update(schema.characters)
+    const updated = await db.update(schema.characters)
       .set({ voiceAudioUrl: audio.path, voiceAudioName: audio.name, updatedAt: now() })
       .where(condition).returning({ id: schema.characters.id }).get()
     if (!updated) {
@@ -45,10 +45,10 @@ app.post('/:id/voice', bodyLimit({ maxSize: AUDIO_MAX_BYTES + 64 * 1024,
 })
 
 // 只移除角色绑定，不删除可能仍被引用的媒体文件。
-app.delete('/:id/voice', async c => {
+app.delete('/:id/voice', async (c ) => {
   const id = Number(c.req.param('id'))
   if (!Number.isSafeInteger(id) || id <= 0) return badRequest(c, '角色编号无效')
-  const updated = db.update(schema.characters)
+  const updated = await db.update(schema.characters)
     .set({ voiceAudioUrl: null, voiceAudioName: null, updatedAt: now() })
     .where(and(eq(schema.characters.id, id), isNull(schema.characters.deletedAt)))
     .returning({ id: schema.characters.id }).get()

@@ -26,7 +26,7 @@ import serverUpdate from './routes/serverUpdate.js'
 import { requestLogger, errorHandler } from './middleware/logger.js'
 import { resumeInterruptedTasks } from './services/generation.js'
 import { STORAGE_ROOT } from './utils/paths.js'
-import { sqlite } from './db/index.js'
+import { database } from './db/index.js'
 import { installAccess } from './middleware/access.js'
 import { protectConsole, rememberSecret, redactSecrets } from './utils/secrets.js'
 import { tenantContext } from './services/tenant-context.js'
@@ -40,7 +40,7 @@ app.onError((error, c) => {
     'code' in error && String(error.code).startsWith('SQLITE_CONSTRAINT') ? 400 : 500
   return c.json({ code: status, message: status === 500 ? '服务器内部错误' : status === 400 ? '数据关联无效或输入冲突' : error.message }, status as any)
 })
-for (const row of sqlite.prepare('SELECT api_key,tenant_id FROM ai_service_configs').all() as { api_key: string; tenant_id: string }[]) rememberSecret(row.api_key, row.tenant_id)
+for (const row of await database.all('SELECT api_key,tenant_id FROM ai_service_configs', [])as { api_key: string; tenant_id: string }[]) rememberSecret(row.api_key, row.tenant_id)
 protectConsole()
 app.use('/api/*', async (c, next) => {
   await next()
@@ -59,7 +59,7 @@ app.use('*', cors({
 app.use('*', requestLogger)
 app.use('*', errorHandler)
 // 公开接口仅有 health、auth/register、auth/login、auth/logout；auth/me 自行校验。
-installAccess(app, sqlite)
+installAccess(app, database)
 
 // Health check（version 供部署巡检/更新检查核对当前运行版本）
 app.get('/api/v1/health', (c) => c.json({
@@ -107,8 +107,10 @@ app.get('*', serveStatic({ root: distPath, path: 'index.html' }))
 const port = Number(process.env.PORT || 5679)
 console.log(`🚀 Huobao Drama TS server on http://localhost:${port}`)
 
-for (const company of sqlite.prepare("SELECT id FROM tenants WHERE kind='company'").all() as { id: string }[]) {
-  await tenantContext.run({ tenantId: company.id }, () => resumeInterruptedTasks())
+if (process.env.HUOBAO_SKIP_TASK_RECOVERY !== '1') {
+  for (const company of await database.all("SELECT id FROM tenants WHERE kind='company'", [])as { id: string }[]) {
+    await tenantContext.run({ tenantId: company.id }, () => resumeInterruptedTasks())
+  }
 }
 
-serve({ fetch: app.fetch, port })
+serve({ fetch: app.fetch, port, hostname: process.env.HOST || '0.0.0.0' })

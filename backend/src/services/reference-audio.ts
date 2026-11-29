@@ -5,7 +5,7 @@ import { STORAGE_ROOT } from '../utils/paths.js'
 import { ffmpeg, checkFfmpegSuite } from '../utils/ffmpeg.js'
 import { absoluteMediaPath, tenantSubdir, localMediaReference } from '../utils/tenant-media.js'
 import { signedMediaUrl } from './media-signatures.js'
-import { sqlite } from '../db/index.js'
+import { database } from '../db/index.js'
 
 const MAX_BYTES = 15 * 1024 * 1024
 const INLINE_PROVIDERS = new Set(['volcengine', 'minimax'])
@@ -18,12 +18,12 @@ function localAudioPath(url: string): string | null {
   return file
 }
 
-function publicAudioUrl(url: string): string {
+async function publicAudioUrl(url: string): Promise<string > {
   const base = (process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '')
   if (!/^https?:\/\//.test(base)) {
     throw new Error('当前视频模型需要公网音色地址。请配置后端 PUBLIC_BASE_URL，或切换至支持本地音色的 Seedance 2.0 / MiniMax H3。')
   }
-  return signedMediaUrl(sqlite, localMediaReference(url) || url, base)
+  return await signedMediaUrl(database, localMediaReference(url) || url, base)
 }
 
 /** Validate before creating a paid task. M4A/AAC samples are converted without trimming the voice. */
@@ -35,7 +35,7 @@ export async function prepareReferenceAudio(refs: string[] | undefined, provider
   for (const url of urls) {
     const file = localAudioPath(url)
     if (!file) { prepared.push(url); continue }
-    if (!INLINE_PROVIDERS.has(provider)) publicAudioUrl(url)
+    if (!INLINE_PROVIDERS.has(provider)) await publicAudioUrl(url)
     let size: number
     try { size = (await fs.stat(file)).size } catch { throw new Error('角色音色文件不存在，请重新上传音色') }
     const ext = path.extname(file).toLowerCase()
@@ -87,10 +87,10 @@ export async function prepareReferenceAudio(refs: string[] | undefined, provider
  * https://help.aliyun.com/en/model-studio/wan3-video-generation-api-reference
  */
 export async function resolveReferenceAudioUrls(refs: string[] | undefined, provider: string): Promise<string[]> {
-  return Promise.all((refs || []).map(async url => {
+  return Promise.all((refs || []).map(async (url ) => {
     const file = localAudioPath(url)
     if (!file) return url
-    if (!INLINE_PROVIDERS.has(provider)) return publicAudioUrl(url)
+    if (!INLINE_PROVIDERS.has(provider)) return await publicAudioUrl(url)
     const bytes = await fs.readFile(file)
     if (bytes.length > MAX_BYTES) throw new Error('参考音色不能超过 15MB')
     const format = path.extname(file).toLowerCase() === '.mp3' ? 'mp3' : 'wav'

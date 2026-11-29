@@ -107,30 +107,23 @@ test('tasks route validates reference-mode requirements for video tasks', () => 
 
 test('image/video generation tasks are unified into a single sys_task table', () => {
   const schema = read('src/db/schema.ts')
-  const mysqlSchema = read('src/db/mysql-schema.ts')
+  const sqliteSchema = read('src/db/sqlite-schema.ts')
+  const pgSchema = read('src/db/migrations/postgres-v1.ts')
   const envExample = read('.env.example')
 
-  // sys_task：type 区分 image/video，生成参数收进 params(JSON)
-  assert.match(schema, /export const sysTask = mysqlTable\('sys_task'/)
-  assert.match(schema, /type: varchar\('type', \{ length: 16 \}\)\.notNull\(\)/)
-  assert.match(schema, /params: text\('params'\)/)
-  assert.match(schema, /resultUrl: text\('result_url'\)/)
-  assert.match(schema, /localPath: text\('local_path'\)/)
-
-  // 旧的 image_generations / video_generations 表定义与回填已移除
-  assert.doesNotMatch(schema, /imageGenerations/)
-  assert.doesNotMatch(schema, /videoGenerations/)
-  assert.doesNotMatch(mysqlSchema, /CREATE TABLE IF NOT EXISTS image_generations/)
-  assert.doesNotMatch(mysqlSchema, /CREATE TABLE IF NOT EXISTS video_generations/)
-  assert.doesNotMatch(mysqlSchema, /column: 'reference_video_urls'/)
-
-  // DDL 与旧表清理（不迁移历史）
-  assert.match(mysqlSchema, /CREATE TABLE IF NOT EXISTS sys_task \(/)
-  assert.match(mysqlSchema, /type VARCHAR\(16\) NOT NULL/)
-  assert.match(mysqlSchema, /params TEXT/)
-  assert.match(mysqlSchema, /result_url TEXT/)
-  assert.match(mysqlSchema, /DROP TABLE IF EXISTS `image_generations`/)
-  assert.match(mysqlSchema, /DROP TABLE IF EXISTS `video_generations`/)
+  assert.match(schema, /export const sysTask = sqliteTable\('sys_task'/)
+  assert.match(schema, /type: text\('type'\)\.notNull\(\)/)
+  for (const field of ['params', 'result_url', 'local_path']) {
+    assert.ok(schema.includes("text('" + field + "')"))
+    assert.ok(sqliteSchema.includes(field))
+    assert.ok(pgSchema.includes(field))
+  }
+  assert.match(sqliteSchema, /CREATE TABLE IF NOT EXISTS sys_task \(/)
+  assert.ok(pgSchema.includes('sys_task'))
+  for(const ddl of [schema, sqliteSchema, pgSchema]) {
+    assert.doesNotMatch(ddl, /CREATE TABLE(?: IF NOT EXISTS)? (?:image_generations|video_generations)/)
+    assert.doesNotMatch(ddl, /DROP TABLE/i)
+  }
 
   // 路由与服务只操作 sys_task（统一 /tasks 入口，type 过滤）
   const tasksRoute = read('src/routes/tasks.ts')
