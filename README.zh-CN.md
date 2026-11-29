@@ -1,5 +1,77 @@
 # 🎬 Huobao Drama - AI 短剧生成平台
 
+## 本地账号功能验收（开发分支）
+
+本阶段继续使用 SQLite。公开注册只能创建普通账号及个人租户 owner，不能访问历史业务区。
+平台管理员只能由部署者交互初始化。暂未实现业务资源的租户隔离，历史业务 API、模型设置、
+服务器设置和 `/static/*` 媒体均只允许平台管理员会话访问。
+
+要求 Node 22（当前已安装的 better-sqlite3 原生模块对应 Node 22）。以下在仓库根目录运行，
+先停止已有后端和 Electron。`$authDb` 必须指向实际使用的数据库；桌面版应使用其 userData 数据库路径。
+不得在迁移前启动新后端；认证迁移缺失时后端会拒绝启动，不自动迁移或创建空库。
+
+```powershell
+$authDb = Join-Path $PWD 'data\huobao.sqlite3'
+$authBackupDir = Join-Path $PWD ('backups\auth-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $authBackupDir
+Push-Location backend
+node --import tsx scripts/auth-db.ts backup $authDb (Join-Path $authBackupDir 'huobao.sqlite3')
+Pop-Location
+Copy-Item -LiteralPath 'data\static' -Destination (Join-Path $authBackupDir 'static') -Recurse
+Copy-Item -LiteralPath 'backend\workspace' -Destination (Join-Path $authBackupDir 'workspace') -Recurse
+
+Push-Location backend
+node --import tsx scripts/auth-db.ts migrate $authDb
+node --import tsx scripts/auth-db.ts init-admin $authDb
+Pop-Location
+```
+
+检查每一步成功后再继续。备份命令使用 SQLite 在线备份 API，拒绝覆盖已有备份；媒体和技能目录若有自定义路径，
+应替换成实际路径。管理员邮箱和密码交互输入，密码不回显、不接受命令行参数。
+迁移仅新增认证表及版本记录，不重建业务表、不改变已有主键；可重复执行。
+旧版启动建表/种子维护和 MySQL 导入逻辑仍存在，正式启动前必须已备份；本地验收建议关闭旧库自动导入。
+
+```powershell
+# 终端一
+$env:SQLITE_PATH = $authDb
+$env:MYSQL_AUTO_IMPORT = 'false'
+Set-Location backend
+npm run dev
+
+# 终端二，在仓库根目录打开
+Set-Location frontend
+npm run dev
+```
+
+访问 `http://localhost:3013/login`。验收管理员登录、历史项目查看、退出后重新跳转登录；
+新注册账号登录后应停留在“工作空间暂未开放”，业务 API 和媒体返回 403；未登录返回 401。
+从旧版本升级时清除浏览器站点缓存，旧版曾公开缓存的媒体副本无法由新服务远程撤回。
+
+必要公开接口：`GET /api/v1/health`、`POST /api/v1/auth/register`、`POST /api/v1/auth/login`、
+`POST /api/v1/auth/logout`。`GET /api/v1/auth/me` 要求有效会话；所有其他 API 默认要求平台管理员。
+前端 HTML/JS/CSS 可公开下载，业务数据与媒体由后端鉴权。认证写请求要求可信 Origin，拒绝缺失来源和跨站来源；
+开发代理使用相对 API 路径、显式 credentials，Electron 使用同源动态端口；Cookie 为 HttpOnly、SameSite=Lax、
+有效期七天，HTTPS 下增加 Secure。退出会删除数据库会话。限流为单进程内存计数，每来源地址十五分钟最多二十次
+注册/登录尝试，重启清空；本地 Nuxt 代理共享额度。当前不适用于多实例公网部署。
+
+模型适配保持原有协议。将本地图片转 Base64 或 multipart 后提交的调用不需要厂商回访本站；
+将本地参考图、参考视频、音频或文件转换为公网 `/static/` URL 的调用（包括 Seedance、Wan、MiniMax 的 URL 参考素材）
+现在会被管理员会话校验拒绝，厂商不会持有本站 Cookie。后续需实现按素材授权、限时签名 URL 或上传对象存储。
+本阶段不公开放行媒体，也未验证真实模型调用。提供给厂商的独立外部 URL 不受本站媒体鉴权影响。
+
+自动化验证（只使用临时库，不加载真实 .env）：
+
+```powershell
+Set-Location backend
+node node_modules/typescript/bin/tsc --noEmit
+node --import tsx --test tests/auth.test.ts tests/auth-server.test.ts
+Set-Location ..\frontend
+node node_modules/nuxt/bin/nuxt.mjs generate --dotenv .auth-nonexistent-env
+```
+
+测试不覆盖真实浏览器 Cookie、交互密码输入或 Electron 打包运行，这些需要本地页面验收。
+恢复备份前停止服务，并完整保留现库及 WAL/SHM；恢复数据库与对应媒体/工作区快照时使用原版本代码。
+
 <div align="center">
 
 **基于 TypeScript 全栈的 AI 短剧自动化生产平台**

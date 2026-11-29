@@ -4,6 +4,7 @@
  * boolean→integer boolean mode、时间戳仍为 text 存 ISO 字符串，表/列名不变。
  */
 import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core'
+export { users, userSessions, tenants, tenantMemberships } from './auth-schema.js'
 
 export const dramas = sqliteTable('dramas', {
   id: integer('id').primaryKey({ autoIncrement: true }),

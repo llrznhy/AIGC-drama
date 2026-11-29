@@ -37,7 +37,7 @@
         >
           <Github :size="15" :stroke-width="1.8" />
         </a>
-        <ThemeToggle />
+        <AuthAccount /><ThemeToggle />
         <LocaleSwitcher />
       </div>
     </header>

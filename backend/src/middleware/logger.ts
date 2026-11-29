@@ -31,21 +31,7 @@ export const requestLogger: MiddlewareHandler = async (c, next) => {
 
   // 打印请求
   const time = formatTime()
-  let bodyInfo = ''
-  // 上传文件不克隆/读取请求体：避免记录音频内容，也让路由的大小限制先执行。
-  const isFileUpload = c.req.header('content-type')?.toLowerCase().startsWith('multipart/form-data')
-  if (!isFileUpload && ['POST', 'PUT', 'PATCH'].includes(method)) {
-    try {
-      const clone = c.req.raw.clone()
-      const text = await clone.text()
-      if (text) {
-        const truncated = text.length > 500 ? text.slice(0, 500) + '...' : text
-        bodyInfo = `\n  ${colors.dim}body: ${truncated}${colors.reset}`
-      }
-    } catch {}
-  }
-
-  console.log(`${colors.dim}${time}${colors.reset} ${colors.cyan}${method}${colors.reset} ${path}${bodyInfo}`)
+  console.log(`${colors.dim}${time}${colors.reset} ${colors.cyan}${method}${colors.reset} ${path}`)
 
   await next()
 
@@ -64,7 +50,7 @@ export const errorHandler: MiddlewareHandler = async (c, next) => {
   } catch (err: any) {
     const status = err.status || 500
     console.error(`${colors.red}[ERROR]${colors.reset} ${c.req.method} ${c.req.path}`)
-    console.error(err.stack || err.message || err)
-    return c.json({ code: status, message: err.message || 'Internal Server Error' }, status)
+    console.error('请求处理失败')
+    return c.json({ code: status, message: status === 500 ? '服务器内部错误' : '请求失败' }, status)
   }
 }

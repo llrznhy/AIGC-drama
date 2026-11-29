@@ -26,11 +26,24 @@ import serverUpdate from './routes/serverUpdate.js'
 import { requestLogger, errorHandler } from './middleware/logger.js'
 import { resumeInterruptedTasks } from './services/generation.js'
 import { DATA_ROOT } from './utils/paths.js'
+import { sqlite } from './db/index.js'
+import { installAccess } from './middleware/access.js'
+import { protectConsole, rememberSecret, redactSecrets } from './utils/secrets.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(__dirname, '../..')
 
 const app = new Hono()
+for (const row of sqlite.prepare('SELECT api_key FROM ai_service_configs').all() as { api_key: string }[]) rememberSecret(row.api_key)
+protectConsole()
+app.use('/api/*', async (c, next) => {
+  await next()
+  if (c.res.headers.get('Content-Type')?.includes('application/json')) {
+    const body = await c.res.clone().json()
+    c.res = new Response(JSON.stringify(redactSecrets(body)), { status: c.res.status, headers: c.res.headers })
+    c.res.headers.delete('Content-Length')
+  }
+})
 
 // Middleware
 app.use('*', cors({
@@ -39,6 +52,8 @@ app.use('*', cors({
 }))
 app.use('*', requestLogger)
 app.use('*', errorHandler)
+// 公开接口仅有 health、auth/register、auth/login、auth/logout；auth/me 自行校验。
+installAccess(app, sqlite)
 
 // Health check（version 供部署巡检/更新检查核对当前运行版本）
 app.get('/api/v1/health', (c) => c.json({
@@ -74,7 +89,7 @@ app.route('/api/v1', api)
 // 生成的图片/视频按 uuid 命名、内容不变，标记为 immutable 让浏览器长缓存
 app.use('/static/*', async (c, next) => {
   await next()
-  if (c.res.ok) c.header('Cache-Control', 'public, max-age=31536000, immutable')
+  c.header('Cache-Control', 'private, no-store')
 })
 app.use('/static/*', serveStatic({ root: DATA_ROOT }))
 

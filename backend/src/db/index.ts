@@ -7,6 +7,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3'
 import * as schema from './schema.js'
 import { initSqliteSchema } from './sqlite-schema.js'
 import { maybeAutoImportMysql } from './mysql-import.js'
+import { requireAuthMigration } from './auth-migrations.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 // src/db → 上三级为仓库根（与 utils/paths.ts 的推断层级一致）
@@ -17,7 +18,10 @@ const repoRoot = path.resolve(__dirname, '../../..')
 export const dbPath = process.env.SQLITE_PATH || path.join(repoRoot, 'data', 'huobao.sqlite3')
 fs.mkdirSync(path.dirname(dbPath), { recursive: true })
 
-const sqlite = new Database(dbPath)
+const sqlite: Database.Database = new Database(dbPath, { fileMustExist: true })
+// 必须由部署者显式迁移；检查先于任何旧版自动 DDL/导入。
+requireAuthMigration(sqlite)
+export { sqlite }
 
 // WAL：生成任务轮询与页面读并发时不互相阻塞；busy_timeout 兜底写锁竞争
 sqlite.pragma('journal_mode = WAL')

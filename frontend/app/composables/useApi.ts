@@ -1,31 +1,14 @@
 const BASE = '/api/v1'
 
 async function req<T = any>(method: string, path: string, body?: any): Promise<T> {
-  const opts: RequestInit = { method, headers: { 'Content-Type': 'application/json' } }
+  const opts: RequestInit = { method, credentials: 'include', headers: { 'Content-Type': 'application/json' } }
   if (body) opts.body = JSON.stringify(body)
 
-  const start = performance.now()
-  console.log(`%c[API] %c${method} %c${path}`, 'color:#888', 'color:#4fc3f7;font-weight:bold', 'color:#ccc', body || '')
-
-  try {
-    const resp = await fetch(`${BASE}${path}`, opts)
-    const json = await resp.json()
-    const ms = Math.round(performance.now() - start)
-
-    if (!resp.ok || (json.code && json.code >= 400)) {
-      console.log(`%c[API] %c${method} ${path} %c${resp.status} %c${ms}ms`, 'color:#888', 'color:#ef5350', 'color:#ef5350;font-weight:bold', 'color:#888', json.message || '')
-      throw new Error(json.message || `${resp.status}`)
-    }
-
-    console.log(`%c[API] %c${method} ${path} %c${resp.status} %c${ms}ms`, 'color:#888', 'color:#66bb6a', 'color:#66bb6a;font-weight:bold', 'color:#888')
-    return json.data ?? json
-  } catch (err: any) {
-    if (!err.message?.match(/^\d{3}$/)) {
-      const ms = Math.round(performance.now() - start)
-      console.log(`%c[API] %c${method} ${path} %cERROR %c${ms}ms`, 'color:#888', 'color:#ef5350', 'color:#ef5350;font-weight:bold', 'color:#888', err.message)
-    }
-    throw err
-  }
+  const resp = await fetch(`${BASE}${path}`, opts)
+  if (resp.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event('auth-expired'))
+  const json = await resp.json()
+  if (!resp.ok || (json.code && json.code >= 400)) throw new Error(json.message || `${resp.status}`)
+  return json.data ?? json
 }
 
 export const api = {
@@ -117,11 +100,10 @@ export const taskAPI = {
 async function uploadReq<T = any>(path: string, file: File): Promise<T> {
   const fd = new FormData()
   fd.append('file', file)
-  console.log(`%c[API] %cPOST %c${path} %c${file.name}`, 'color:#888', 'color:#4fc3f7;font-weight:bold', 'color:#ccc', 'color:#888')
-  const resp = await fetch(`${BASE}${path}`, { method: 'POST', body: fd })
+  const resp = await fetch(`${BASE}${path}`, { method: 'POST', body: fd, credentials: 'include' })
+  if (resp.status === 401) window.dispatchEvent(new Event('auth-expired'))
   const json = await resp.json()
   if (!resp.ok || (json.code && json.code >= 400)) {
-    console.log(`%c[API] %cPOST ${path} %c${resp.status}`, 'color:#888', 'color:#ef5350', 'color:#ef5350;font-weight:bold')
     throw new Error(json.message || `${resp.status}`)
   }
   return json.data ?? json

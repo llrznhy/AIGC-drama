@@ -6,6 +6,7 @@ import { toSnakeCase } from '../utils/transform.js'
 import { joinProviderUrl } from '../services/adapters/url.js'
 import { isOfficialProvider, parseConfigTemperature } from '../services/ai.js'
 import { redactUrl, logTaskError, logTaskProgress, logTaskSuccess } from '../utils/task-logger.js'
+import { rememberSecret } from '../utils/secrets.js'
 
 const app = new Hono()
 
@@ -19,8 +20,10 @@ function normalizeTemperature(v: any): number | null {
 
 /** 把 settings JSON 中的 temperature 透出为顶层字段，便于前端直接读写 */
 function withParsedFields(r: any) {
+  const { api_key, ...safe } = toSnakeCase(r)
   return {
-    ...toSnakeCase(r),
+    ...safe,
+    has_api_key: Boolean(r.apiKey),
     model: r.model ? JSON.parse(r.model) : [],
     temperature: parseConfigTemperature(r.settings),
   }
@@ -128,6 +131,7 @@ app.get('/', async (c) => {
 // POST /ai-configs
 app.post('/', async (c) => {
   const body = await c.req.json()
+  rememberSecret(body.api_key)
   const ts = now()
 
   // 验证必填字段
@@ -170,6 +174,12 @@ app.post('/', async (c) => {
 // POST /ai-configs/test
 app.post('/test', async (c) => {
   const body = await c.req.json()
+  rememberSecret(body.api_key)
+  if (body.config_id && !body.api_key) {
+    const [stored] = await db.select().from(schema.aiServiceConfigs).where(eq(schema.aiServiceConfigs.id, Number(body.config_id)))
+    if (!stored) return notFound(c)
+    body.api_key = stored.apiKey
+  }
   if (!body.service_type || !body.provider || !body.base_url) {
     return badRequest(c, '需要 service_type、provider 与 base_url')
   }
@@ -206,7 +216,7 @@ app.post('/test', async (c) => {
       message: reachable
         ? (resp.ok ? '端点可访问，认证与路径基本正常' : '端点已响应，请根据状态码判断认证或路径是否正确')
         : '端点未按预期响应，请检查 Base URL 和代理前缀',
-      response_preview: text.slice(0, 240),
+      response_preview: '',
     }
     if (reachable) {
       logTaskSuccess('AIConfig', 'probe-done', {
@@ -226,14 +236,14 @@ app.post('/test', async (c) => {
     logTaskError('AIConfig', 'probe-failed', {
       provider: body.provider,
       url: probeUrl,
-      error: error.message,
+      error: '连接失败',
     })
     return success(c, {
       ok: false,
       reachable: false,
       method: probe.method,
       url: probeUrl,
-      message: error.message || '请求失败',
+      message: '请求失败，请检查服务配置',
       response_preview: '',
     })
   }
@@ -251,6 +261,7 @@ app.get('/:id', async (c) => {
 app.put('/:id', async (c) => {
   const id = Number(c.req.param('id'))
   const body = await c.req.json()
+  rememberSecret(body.api_key)
   const [existing] = await db.select().from(schema.aiServiceConfigs).where(eq(schema.aiServiceConfigs.id, id))
   if (!existing) return notFound(c)
 
@@ -266,7 +277,7 @@ app.put('/:id', async (c) => {
   if ('provider' in body) updates.provider = body.provider
   if ('name' in body) updates.name = body.name
   if ('base_url' in body) updates.baseUrl = body.base_url
-  if ('api_key' in body) updates.apiKey = body.api_key
+  if (typeof body.api_key === 'string' && body.api_key) updates.apiKey = body.api_key
   if ('model' in body) updates.model = JSON.stringify(body.model)
   if ('priority' in body) updates.priority = body.priority
   if ('is_active' in body) updates.isActive = body.is_active
