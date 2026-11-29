@@ -6,12 +6,14 @@ import path from 'path'
 import sharp from 'sharp'
 import { v4 as uuid } from 'uuid'
 import { STORAGE_ROOT } from './paths.js'
+import { tenantSubdir, absoluteMediaPath } from './tenant-media.js'
 
 /**
  * 下载远程文件到本地存储
  */
 export async function downloadFile(url: string, subDir: string): Promise<string> {
-  const dir = path.join(STORAGE_ROOT, subDir)
+  subDir = tenantSubdir(subDir)
+  const dir = absoluteMediaPath(`static/${subDir}`)
   fs.mkdirSync(dir, { recursive: true })
 
   const ext = getExtFromUrl(url)
@@ -32,7 +34,8 @@ export async function downloadFile(url: string, subDir: string): Promise<string>
  * 保存上传的文件
  */
 export async function saveUploadedFile(data: ArrayBuffer, subDir: string, originalName: string): Promise<string> {
-  const dir = path.join(STORAGE_ROOT, subDir)
+  subDir = tenantSubdir(subDir)
+  const dir = absoluteMediaPath(`static/${subDir}`)
   fs.mkdirSync(dir, { recursive: true })
 
   const ext = path.extname(originalName) || '.bin'
@@ -56,10 +59,7 @@ function getExtFromUrl(url: string): string {
  * 获取本地文件的绝对路径
  */
 export function getAbsolutePath(relativePath: string): string {
-  if (relativePath.startsWith('static/')) {
-    return path.join(STORAGE_ROOT, '..', relativePath)
-  }
-  return path.join(STORAGE_ROOT, relativePath)
+  return absoluteMediaPath(relativePath)
 }
 
 /**
@@ -67,7 +67,8 @@ export function getAbsolutePath(relativePath: string): string {
  * 用于 Gemini 等只返回 base64 数据的厂商
  */
 export async function saveBase64Image(base64Data: string, mimeType: string, subDir: string): Promise<string> {
-  const dir = path.join(STORAGE_ROOT, subDir)
+  subDir = tenantSubdir(subDir)
+  const dir = absoluteMediaPath(`static/${subDir}`)
   fs.mkdirSync(dir, { recursive: true })
 
   // 从 mimeType 推断文件扩展名

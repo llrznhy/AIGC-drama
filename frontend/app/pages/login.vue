@@ -20,7 +20,7 @@ async function submit() {
     password.value = ''
     await restore()
     if (!user.value) throw new Error('会话恢复失败，请检查 Cookie 设置')
-    await navigateTo(user.value.platform_role === 'admin' ? '/' : '/workspace-pending')
+    await navigateTo(user.value.tenant_id ? '/' : '/workspace-pending')
   } catch (e: any) { error.value = e.message } finally { password.value = ''; busy.value = false }
 }
 </script>

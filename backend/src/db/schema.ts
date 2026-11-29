@@ -7,6 +7,7 @@ import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core'
 export { users, userSessions, tenants, tenantMemberships } from './auth-schema.js'
 
 export const dramas = sqliteTable('dramas', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   title: text('title').notNull(),
   description: text('description'),
@@ -25,6 +26,7 @@ export const dramas = sqliteTable('dramas', {
 })
 
 export const episodes = sqliteTable('episodes', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   dramaId: integer('drama_id').notNull(),
   episodeNumber: integer('episode_number').notNull(),
@@ -45,6 +47,7 @@ export const episodes = sqliteTable('episodes', {
 })
 
 export const characters = sqliteTable('characters', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   dramaId: integer('drama_id').notNull(),
   name: text('name').notNull(),
@@ -68,6 +71,7 @@ export const characters = sqliteTable('characters', {
 
 // Episode-Character many-to-many
 export const episodeCharacters = sqliteTable('episode_characters', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   episodeId: integer('episode_id').notNull(),
   characterId: integer('character_id').notNull(),
@@ -76,6 +80,7 @@ export const episodeCharacters = sqliteTable('episode_characters', {
 
 // Episode-Scene many-to-many
 export const episodeScenes = sqliteTable('episode_scenes', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   episodeId: integer('episode_id').notNull(),
   sceneId: integer('scene_id').notNull(),
@@ -84,6 +89,7 @@ export const episodeScenes = sqliteTable('episode_scenes', {
 
 // Episode-Prop many-to-many
 export const episodeProps = sqliteTable('episode_props', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   episodeId: integer('episode_id').notNull(),
   propId: integer('prop_id').notNull(),
@@ -91,6 +97,7 @@ export const episodeProps = sqliteTable('episode_props', {
 })
 
 export const scenes = sqliteTable('scenes', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   dramaId: integer('drama_id').notNull(),
   episodeId: integer('episode_id'),
@@ -109,6 +116,7 @@ export const scenes = sqliteTable('scenes', {
 })
 
 export const storyboards = sqliteTable('storyboards', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   episodeId: integer('episode_id').notNull(),
   sceneId: integer('scene_id'),
@@ -141,6 +149,7 @@ export const storyboards = sqliteTable('storyboards', {
 })
 
 export const storyboardCharacters = sqliteTable('storyboard_characters', {
+  tenantId: text('tenant_id').notNull().default(''),
   storyboardId: integer('storyboard_id').notNull(),
   characterId: integer('character_id').notNull(),
 }, (table) => [
@@ -148,6 +157,7 @@ export const storyboardCharacters = sqliteTable('storyboard_characters', {
 ])
 
 export const storyboardProps = sqliteTable('storyboard_props', {
+  tenantId: text('tenant_id').notNull().default(''),
   storyboardId: integer('storyboard_id').notNull(),
   propId: integer('prop_id').notNull(),
 }, (table) => [
@@ -155,6 +165,7 @@ export const storyboardProps = sqliteTable('storyboard_props', {
 ])
 
 export const aiServiceConfigs = sqliteTable('ai_service_configs', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   serviceType: text('service_type').notNull(),
   provider: text('provider'),
@@ -202,6 +213,7 @@ export const stylePresets = sqliteTable('style_presets', {
 
 // 统一生成任务表：图片/视频生成共用，type 区分，生成参数存 params(JSON)
 export const sysTask = sqliteTable('sys_task', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   configId: integer('config_id'),
   configBaseUrl: text('config_base_url'),
@@ -230,6 +242,7 @@ export const sysTask = sqliteTable('sys_task', {
 })
 
 export const videoMerges = sqliteTable('video_merges', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   episodeId: integer('episode_id'),
   dramaId: integer('drama_id'),
@@ -248,6 +261,7 @@ export const videoMerges = sqliteTable('video_merges', {
 })
 
 export const props = sqliteTable('props', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   dramaId: integer('drama_id').notNull(),
   name: text('name').notNull(),
@@ -264,6 +278,7 @@ export const props = sqliteTable('props', {
 })
 
 export const assets = sqliteTable('assets', {
+  tenantId: text('tenant_id').notNull().default(''),
   id: integer('id').primaryKey({ autoIncrement: true }),
   dramaId: integer('drama_id'),
   episodeId: integer('episode_id'),

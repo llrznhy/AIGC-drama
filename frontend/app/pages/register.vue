@@ -17,7 +17,7 @@ async function submit() {
   error.value = ''; message.value = ''
   if (password.value !== confirm.value) { error.value = '两次密码不同'; return }
   busy.value = true
-  try { await api.post('/auth/register', { email: email.value, password: password.value }); message.value = '账号已创建，请登录。工作空间暂未开放。' }
+  try { await api.post('/auth/register', { email: email.value, password: password.value }); message.value = '账号已创建，请登录并等待公司管理员添加成员。' }
   catch (e: any) { error.value = e.message }
   finally { busy.value = false; password.value = ''; confirm.value = '' }
 }

@@ -6,7 +6,7 @@ export const users = sqliteTable('users', {
   status: text('status').notNull().default('active'), createdAt: text('created_at').notNull(),
 })
 export const tenants = sqliteTable('tenants', {
-  id: text('id').primaryKey(), name: text('name').notNull(), createdAt: text('created_at').notNull(),
+  id: text('id').primaryKey(), name: text('name').notNull(), kind: text('kind').notNull().default('legacy_personal'), createdAt: text('created_at').notNull(),
 })
 export const tenantMemberships = sqliteTable('tenant_memberships', {
   tenantId: text('tenant_id').notNull().references(() => tenants.id),

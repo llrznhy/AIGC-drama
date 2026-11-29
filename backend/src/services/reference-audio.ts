@@ -3,13 +3,17 @@ import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { STORAGE_ROOT } from '../utils/paths.js'
 import { ffmpeg, checkFfmpegSuite } from '../utils/ffmpeg.js'
+import { absoluteMediaPath, tenantSubdir, localMediaReference } from '../utils/tenant-media.js'
+import { signedMediaUrl } from './media-signatures.js'
+import { sqlite } from '../db/index.js'
 
 const MAX_BYTES = 15 * 1024 * 1024
 const INLINE_PROVIDERS = new Set(['volcengine', 'minimax'])
 
 function localAudioPath(url: string): string | null {
-  if (!/^\/?static\//.test(url)) return null
-  const file = path.resolve(STORAGE_ROOT, url.replace(/^\/?static\//, ''))
+  const local = localMediaReference(url)
+  if (!local) return null
+  const file = absoluteMediaPath(local)
   if (!file.startsWith(path.resolve(STORAGE_ROOT) + path.sep)) throw new Error('无效的本地音色路径')
   return file
 }
@@ -19,7 +23,7 @@ function publicAudioUrl(url: string): string {
   if (!/^https?:\/\//.test(base)) {
     throw new Error('当前视频模型需要公网音色地址。请配置后端 PUBLIC_BASE_URL，或切换至支持本地音色的 Seedance 2.0 / MiniMax H3。')
   }
-  return `${base}/${url.replace(/^\//, '')}`
+  return signedMediaUrl(sqlite, localMediaReference(url) || url, base)
 }
 
 /** Validate before creating a paid task. M4A/AAC samples are converted without trimming the voice. */
@@ -59,7 +63,7 @@ export async function prepareReferenceAudio(refs: string[] | undefined, provider
     }
     if (!suite.ffmpeg) throw new Error('M4A / AAC 音色需要 FFmpeg 转换，请修复配置或上传 WAV / MP3')
     const hash = createHash('sha256').update(await fs.readFile(file)).digest('hex')
-    const relative = `static/voice-references/${hash}.wav`
+    const relative = `static/${tenantSubdir('voice-references')}/${hash}.wav`
     const target = localAudioPath(relative)!
     await fs.mkdir(path.dirname(target), { recursive: true })
     try { await fs.access(target) } catch {

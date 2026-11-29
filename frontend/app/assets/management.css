@@ -1,0 +1,47 @@
+.company-page, .platform-page, .models-page { flex: 1; min-height: 0; overflow: auto; padding: 32px max(24px, calc((100% - 1120px) / 2)); color: var(--text-0); }
+:is(.company-page, .platform-page, .models-page) .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+:is(.company-page, .platform-page, .models-page) .page-eyebrow { margin: 0 0 8px; color: var(--accent-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+:is(.company-page, .platform-page, .models-page) h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.35; letter-spacing: -.04em; }
+:is(.company-page, .platform-page, .models-page) h2 { margin: 0; font-size: 16px; font-weight: 650; line-height: 1.5; }
+:is(.company-page, .platform-page, .models-page) .page-description, :is(.company-page, .platform-page, .models-page) .panel-description { margin: 8px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.7; }
+:is(.company-page, .platform-page, .models-page) .company-card, :is(.company-page, .platform-page, .models-page) .panel { padding: 24px; margin: 0 0 24px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 16px; }
+:is(.company-page, .platform-page, .models-page) .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+:is(.company-page, .platform-page, .models-page) .company-card > .panel-heading { margin-bottom: 0; }
+:is(.company-page, .platform-page, .models-page) .panel-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+:is(.company-page, .platform-page, .models-page) .count-badge, :is(.company-page, .platform-page, .models-page) .role-badge, :is(.company-page, .platform-page, .models-page) .status-badge { display: inline-flex; align-items: center; justify-content: center; padding: 4px 10px; border-radius: 6px; background: var(--bg-hover); color: var(--text-2); font-size: 12px; line-height: 1.6; white-space: nowrap; }
+:is(.company-page, .platform-page, .models-page) .role-badge { color: var(--accent-text); background: var(--accent-bg); }
+:is(.company-page, .platform-page, .models-page) .status-badge { color: var(--tag-success-text); background: var(--tag-success-bg, rgba(34,197,94,.10)); gap: 6px; }
+:is(.company-page, .platform-page, .models-page) .status-badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+:is(.company-page, .platform-page, .models-page) .status-badge.is-disabled { color: var(--text-3); background: var(--bg-hover); }
+:is(.company-page, .platform-page, .models-page) .panel-description .role-badge { margin-left: 6px; }
+:is(.company-page, .platform-page, .models-page) .member-panel { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border); }
+:is(.company-page, .platform-page, .models-page) .member-form, :is(.company-page, .platform-page, .models-page) .company-form { display: grid; grid-template-columns: minmax(220px,1fr) 190px auto; align-items: end; gap: 16px; }
+:is(.company-page, .platform-page, .models-page) .company-form { grid-template-columns: minmax(180px,1fr) minmax(260px,1.3fr) auto; }
+:is(.company-page, .platform-page, .models-page) .model-form { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; }
+:is(.company-page, .platform-page, .models-page) label { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; color: var(--text-2); font-size: 12px; font-weight: 600; }
+:is(.company-page, .platform-page, .models-page) .input { width: 100%; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface-input); color: var(--text-0); font: inherit; font-size: 13px; font-weight: 400; }
+:is(.company-page, .platform-page, .models-page) select.input { cursor: pointer; padding-right: 28px; }
+:is(.company-page, .platform-page, .models-page) .input:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+:is(.company-page, .platform-page, .models-page) .input:disabled { opacity: .6; cursor: not-allowed; }
+:is(.company-page, .platform-page, .models-page) .btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 6px; min-height: 40px; height: 40px; padding: 0 16px; font-size: 13px; line-height: 1; white-space: nowrap; }
+:is(.company-page, .platform-page, .models-page) .btn-sm { height: 34px; min-height: 34px; padding: 0 12px; font-size: 12px; }
+:is(.company-page, .platform-page, .models-page) .remove-button { color: var(--text-2); }
+:is(.company-page, .platform-page, .models-page) .remove-button:hover:not(:disabled) { color: var(--danger, #dc4545); background: rgba(220,69,69,.08); }
+:is(.company-page, .platform-page, .models-page) .table-caption { display: flex; align-items: center; gap: 8px; margin: 28px 0 12px; font-size: 13px; font-weight: 600; }
+:is(.company-page, .platform-page, .models-page) .table-caption span { font-size: 12px; font-weight: 400; color: var(--text-3); }
+:is(.company-page, .platform-page, .models-page) .table-scroll { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+:is(.company-page, .platform-page, .models-page) table { width: 100%; min-width: 640px; border-collapse: collapse; text-align: left; font-size: 13px; }
+:is(.company-page, .platform-page, .models-page) th { padding: 12px 16px; background: var(--surface-soft); color: var(--text-3); font-size: 11px; font-weight: 600; white-space: nowrap; }
+:is(.company-page, .platform-page, .models-page) td { padding: 14px 16px; border-top: 1px solid var(--border); vertical-align: middle; line-height: 1.5; }
+:is(.company-page, .platform-page, .models-page) tbody tr:hover { background: var(--surface-soft); }
+:is(.company-page, .platform-page, .models-page) .member-table { table-layout: fixed; }
+:is(.company-page, .platform-page, .models-page) .email-column { width: 40%; }:is(.company-page, .platform-page, .models-page) .status-column { width: 15%; }:is(.company-page, .platform-page, .models-page) .role-column { width: 25%; }:is(.company-page, .platform-page, .models-page) .action-column { width: 20%; }
+:is(.company-page, .platform-page, .models-page) .email-cell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+:is(.company-page, .platform-page, .models-page) .role-select { width: 156px; max-width: 100%; height: 36px; }
+:is(.company-page, .platform-page, .models-page) .align-right { text-align: right; }
+:is(.company-page, .platform-page, .models-page) .panel-note { margin: 16px 0 0; color: var(--text-3); font-size: 12px; line-height: 1.7; }
+:is(.company-page, .platform-page, .models-page) .form-actions { grid-column: 1 / -1; display: flex; gap: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+:is(.company-page, .platform-page, .models-page) .model-names { margin: 0 0 20px; color: var(--text-1); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+:is(.company-page, .platform-page, .models-page) .page-alert { margin: 0 0 20px; padding: 12px 16px; border: 1px solid rgba(220,69,69,.2); border-radius: 10px; background: rgba(220,69,69,.06); color: var(--danger, #dc4545); font-size: 13px; }
+:is(.company-page, .platform-page, .models-page) .empty-state { padding: 48px 24px; border: 1px dashed var(--border-strong); border-radius: 16px; text-align: center; color: var(--text-2); font-size: 13px; }
+@media (max-width: 760px) { .company-page, .platform-page, .models-page { padding: 24px 16px; }:is(.company-page, .platform-page, .models-page) h1 { font-size: 22px; }:is(.company-page, .platform-page, .models-page) .panel, :is(.company-page, .platform-page, .models-page) .company-card { padding: 18px; }:is(.company-page, .platform-page, .models-page) .panel-heading { align-items: flex-start; flex-wrap: wrap; }:is(.company-page, .platform-page, .models-page) .member-form, :is(.company-page, .platform-page, .models-page) .company-form, :is(.company-page, .platform-page, .models-page) .model-form { grid-template-columns: 1fr; }:is(.company-page, .platform-page, .models-page) .member-form > .btn, :is(.company-page, .platform-page, .models-page) .company-form > .btn { justify-self: start; }:is(.company-page, .platform-page, .models-page) .page-heading { align-items: flex-start; gap: 12px; } }

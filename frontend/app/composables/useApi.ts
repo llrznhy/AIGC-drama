@@ -1,7 +1,7 @@
 const BASE = '/api/v1'
 
 async function req<T = any>(method: string, path: string, body?: any): Promise<T> {
-  const opts: RequestInit = { method, credentials: 'include', headers: { 'Content-Type': 'application/json' } }
+  const opts: RequestInit = { method, credentials: 'include', cache: 'no-store', headers: { 'Content-Type': 'application/json' } }
   if (body) opts.body = JSON.stringify(body)
 
   const resp = await fetch(`${BASE}${path}`, opts)

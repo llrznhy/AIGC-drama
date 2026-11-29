@@ -6,8 +6,8 @@ import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import * as schema from './schema.js'
 import { initSqliteSchema } from './sqlite-schema.js'
-import { maybeAutoImportMysql } from './mysql-import.js'
-import { requireAuthMigration } from './auth-migrations.js'
+import { tenantDatabase } from './tenant-db.js'
+import { requireTenantMigration } from './tenant-migrations.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 // src/db → 上三级为仓库根（与 utils/paths.ts 的推断层级一致）
@@ -20,7 +20,7 @@ fs.mkdirSync(path.dirname(dbPath), { recursive: true })
 
 const sqlite: Database.Database = new Database(dbPath, { fileMustExist: true })
 // 必须由部署者显式迁移；检查先于任何旧版自动 DDL/导入。
-requireAuthMigration(sqlite)
+requireTenantMigration(sqlite)
 export { sqlite }
 
 // WAL：生成任务轮询与页面读并发时不互相阻塞；busy_timeout 兜底写锁竞争
@@ -33,10 +33,7 @@ export function initDb() {
   initSqliteSchema(sqlite)
 }
 
-initDb()
-
-// MySQL 老用户一次性自动迁移：仅在显式配置 MySQL + 空库 + 无标记时触发（详见 mysql-import.ts 头注释）
-await maybeAutoImportMysql(sqlite, dbPath)
+// 公司模式仅允许显式增量迁移，启动不再执行种子维护或旧 MySQL 导入。
 
 /** better-sqlite3 的 lastInsertRowid 可能是 bigint，统一转 number */
 export function getInsertId(result: unknown) {
@@ -47,6 +44,7 @@ export function getInsertId(result: unknown) {
   return Number(res.lastInsertRowid)
 }
 
-export const db = drizzle(sqlite, { schema })
+const rawDb = drizzle(sqlite, { schema })
+export const db: typeof rawDb = tenantDatabase(rawDb)
 export { schema }
 export type DB = typeof db

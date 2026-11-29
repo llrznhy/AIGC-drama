@@ -1,6 +1,122 @@
 # 🎬 Huobao Drama - AI 短剧生成平台
 
-## 本地账号功能验收（开发分支）
+## 公司租户模式（第二阶段，本地验收）
+
+一个租户代表一家公司。平台管理员创建公司并指定已注册用户为公司 owner；公司 owner/admin
+可添加已注册成员、移除成员、调整权限及维护公司模型。只有 owner 可以授予或调整 owner 身份，
+不能移除或降级最后一位 owner。普通成员共享公司创作项目，可使用公司已配置模型，不能修改模型或看到真实 API Key。
+公开注册仅创建普通账号，不创建或开放个人工作空间；未加入公司的用户在等待页面查看加入提示。
+
+平台管理员的全局管理能力不等于任意公司的业务访问能力。其业务查询也受当前公司成员关系限制，
+不会跨公司返回项目。平台管理页为 `/platform`，公司成员与切换页为 `/company`。所有用户统一使用原版 `/settings`，
+保留快捷配置、手动模板和原有布局，按角色限制操作；`/models` 为兼容跳转地址。
+切换公司会刷新当前页，并通知同源其他标签页刷新；浏览器后退恢复缓存页时也重新加载，业务 API 禁止缓存。
+禁用用户会删除其所有会话；移除成员会删除其当前公司会话，
+每次请求和业务数据库操作也重新校验权限。已接受的后台公司任务独立于发起人的登录会话继续执行。
+
+| 入口或数据 | 归属及权限 |
+|---|---|
+| dramas、episodes、characters、scenes、props、storyboards | 当前公司成员可共享创作；列表、详情、修改、删除与关联均校验公司 |
+| 三张 episode 关联表、两张 storyboard 关联表 | 同公司父子关系；数据库触发器拒绝跨公司关联 |
+| assets、sys_task、video_merges | 当前公司；后台任务及重启恢复保持公司上下文 |
+| ai_service_configs | 公司私有，成员可读取不含密钥的配置并使用，owner/admin 可新增、修改、测试、删除 |
+| ai_service_providers、style_presets | 全局公共预设，可读取；修改仅平台管理员 |
+| app_settings | 全局内容语言、屏蔽词与引导设置，读取可用于创作；修改仅平台管理员 |
+| prompts、skills、storage、server-update | 平台操作，仅平台管理员 |
+| upload、static、合并导出 | 按公司校验文件路径；新文件保存到 static/tenants/公司ID/，历史文件仅历史公司可访问 |
+
+业务数据库统一通过租户约束层访问，未提供公司上下文时拒绝访问业务表。路由还检查 URL、查询和请求体中的
+资源 ID、模型配置 ID、关联 ID 与本地媒体路径。不能用客户端 tenant_id 指定资源公司；工作空间切换接口会根据
+成员关系校验所选 tenant_id。原始 SQL 只用于认证、平台管理、显式迁移与受控启动流程，禁止业务查询绕过约束层。
+
+**历史兼容与增量迁移：**第二版迁移新增公司类型、业务 tenant_id、索引和关联保护触发器，所有原业务数据及配置
+归入 `history-company`（默认历史公司），保留主键和媒体原路径。现有平台管理员额外加入历史公司。
+第一阶段的个人租户及原成员关系保留，类型为 `legacy_personal`，不开放业务区、不删除、不重新分配其记录。
+公司模式启动要求第二版迁移已完成；不自动迁移实际库，不再启动旧 MySQL 导入或种子维护。
+
+需要远程 URL 的本地视频、音频和文件参考素材生成 HMAC 签名链接，限定公司、单一文件及 GET/HEAD，
+默认有效期 30 分钟、最长 1 小时。签名密钥在迁移时随机生成并保存在数据库，不写入日志或响应。
+不带签名的媒体必须有该公司成员会话。签名链接是临时素材授权，持有者在有效期内可访问该文件，不能更改路径或有效期。
+Base64、multipart 及外部素材 URL 的既有模型协议保持不变；签名 URL 只用于原本需要厂商回访本地媒体的链路。
+真实厂商回访还需要可达的 PUBLIC_BASE_URL，本地验收不进行公网部署。
+
+**操作顺序（Windows PowerShell）：**先在原终端按 Ctrl+C 停止前后端，退出 Electron，关闭数据库写入工具。
+以下按仓库默认路径示例，若使用自定义目录，先修改变量。每个命令成功后再继续；不需要重新初始化已有管理员。
+
+```powershell
+Set-Location D:\aigc-project\huobao-drama
+$ErrorActionPreference = 'Stop'
+$node22Dir = 'C:\Users\llr\AppData\Roaming\fnm\node-versions\v22.23.5\installation'
+$env:Path = "$node22Dir;$env:Path"
+node --version
+
+$companyRoot = (Get-Location).Path
+$companyDb = Join-Path $companyRoot 'data\huobao.sqlite3'
+$companyMedia = Join-Path $companyRoot 'data\static'
+$companyWorkspace = Join-Path $companyRoot 'backend\workspace'
+Get-Item -LiteralPath $companyDb, $companyMedia, $companyWorkspace | Select-Object FullName
+$companyBackup = Join-Path $companyRoot ('backups\tenant-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $companyBackup | Out-Null
+
+Set-Location "$companyRoot\backend"
+node --import tsx scripts/auth-db.ts backup $companyDb (Join-Path $companyBackup 'huobao.sqlite3')
+if ($LASTEXITCODE -ne 0) { throw '备份失败，请停止' }
+Copy-Item -LiteralPath $companyMedia -Destination (Join-Path $companyBackup 'static') -Recurse
+Copy-Item -LiteralPath $companyWorkspace -Destination (Join-Path $companyBackup 'workspace') -Recurse
+Copy-Item -LiteralPath "$companyRoot\configs" -Destination (Join-Path $companyBackup 'configs') -Recurse
+
+# 可先复验历史数据副本：只读源库，迁移临时副本，不恢复真实任务
+node --import tsx tests/tenant-history-copy.ts $companyDb
+if ($LASTEXITCODE -ne 0) { throw '副本验证失败，请停止' }
+
+# 仅在备份和副本验证成功后，由部署者主动迁移实际库
+node --import tsx scripts/tenant-db.ts migrate $companyDb
+if ($LASTEXITCODE -ne 0) { throw '迁移失败，请停止' }
+
+$env:SQLITE_PATH = $companyDb
+$env:HUOBAO_DATA_DIR = Split-Path -Parent $companyMedia
+$env:STORAGE_PATH = $companyMedia
+$env:WORKSPACE_PATH = $companyWorkspace
+$env:MYSQL_AUTO_IMPORT = 'false'
+$env:PORT = '5679'
+npm.cmd run dev
+```
+
+另开 PowerShell 启动前端：
+
+```powershell
+$node22Dir = 'C:\Users\llr\AppData\Roaming\fnm\node-versions\v22.23.5\installation'
+$env:Path = "$node22Dir;$env:Path"
+Set-Location D:\aigc-project\huobao-drama\frontend
+npm.cmd run dev
+```
+
+浏览器统一使用 `http://localhost:3013`。建议按以下次序验收：
+
+1. 原平台管理员登录，确认默认历史公司仍可查看原项目、配置与媒体。
+2. 用两个独立浏览器配置分别注册 A、B 用户；未加入公司前应显示等待加入，不能创建公司或访问历史数据。
+3. 平台管理员在 `/platform` 创建公司 A、B，分别指定注册邮箱为 owner；A、B 到 `/company` 选择自己的公司。
+4. 各自配置模型并创建项目、集、角色和素材。确认列表隔离；用开发者工具尝试对方资源 ID、配置 ID 和媒体路径，必须拒绝。
+5. 另一个已注册成员加入公司后共享该公司项目；普通成员不能修改配置。公司管理员调整角色后，应即时按新权限处理。
+6. 同一用户加入两家公司后切换，项目和配置列表必须随公司变化；平台管理员若不是其他公司成员，也不能进入其业务区。
+7. 验证移除成员、禁用用户后旧会话被拒绝；恢复用户后需重新登录。验证最后一位 owner 不能移除或降级。
+8. 真实文本、图片、视频生成、视频拼接导出和厂商回访签名素材仍需本地人工验收；不得把模拟服务测试当成真实厂商通过。
+
+自动化检查使用临时库与本地模拟模型，不读取真实 .env；历史副本检查仅读取表结构、主键与统计，不输出数据内容：
+
+```powershell
+Set-Location D:\aigc-project\huobao-drama\backend
+node node_modules/typescript/bin/tsc --noEmit
+node --import tsx --test tests/auth.test.ts tests/auth-server.test.ts tests/tenant.test.ts tests/tenant-server.test.ts tests/tenant-history.test.ts ../frontend/tests/workspace-session.test.ts
+node --test tests/official-provider-adapters.test.mjs
+Set-Location ..\frontend
+node node_modules/nuxt/bin/nuxt.mjs generate --dotenv .auth-nonexistent-env
+```
+
+备份目录已加入 Git 忽略；备份仍可能包含敏感配置，需自行妥善保管。恢复时停止所有写入，先保留当前库和 WAL/SHM，
+再以第一阶段代码配套恢复第二阶段迁移前的数据库、媒体与工作区快照。不要只切换代码而继续使用第二版表结构。
+
+## 第一阶段验收记录（历史说明，当前以公司租户模式为准）
 
 本阶段继续使用 SQLite。公开注册只能创建普通账号及个人租户 owner，不能访问历史业务区。
 平台管理员只能由部署者交互初始化。暂未实现业务资源的租户隔离，历史业务 API、模型设置、

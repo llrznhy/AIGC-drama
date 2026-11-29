@@ -3,6 +3,7 @@ import path from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { STORAGE_ROOT } from '../utils/paths.js'
+import { tenantSubdir } from '../utils/tenant-media.js'
 
 export class VideoDownloadError extends Error {
   constructor(public code: string, message: string, public retryable = false) { super(message) }
@@ -25,7 +26,8 @@ export async function downloadVideo(url: string, taskId: number, options: {
   const parsed = new URL(url)
   if (!['http:', 'https:'].includes(parsed.protocol)) throw new VideoDownloadError('download_url', 'Invalid video URL protocol')
   const root = options.root ?? STORAGE_ROOT
-  const dir = path.join(root, 'videos')
+  const subdir = options.root ? 'videos' : tenantSubdir('videos')
+  const dir = path.join(root, subdir)
   await fs.promises.mkdir(dir, { recursive: true })
   const partial = path.join(dir, `task-${taskId}.part`)
   const attempts = options.attempts ?? 3
@@ -57,7 +59,7 @@ export async function downloadVideo(url: string, taskId: number, options: {
       if (!mp4 && !webm) throw new VideoDownloadError('download_format', 'Response is not an MP4 or WebM video')
       const name = `task-${taskId}.${webm ? 'webm' : 'mp4'}`
       await fs.promises.rename(partial, path.join(dir, name))
-      return `static/videos/${name}`
+      return `static/${subdir}/${name}`
     } catch (error) {
       await fs.promises.rm(partial, { force: true })
       const retryable = error instanceof VideoDownloadError ? error.retryable

@@ -25,22 +25,28 @@ import storage from './routes/storage.js'
 import serverUpdate from './routes/serverUpdate.js'
 import { requestLogger, errorHandler } from './middleware/logger.js'
 import { resumeInterruptedTasks } from './services/generation.js'
-import { DATA_ROOT } from './utils/paths.js'
+import { STORAGE_ROOT } from './utils/paths.js'
 import { sqlite } from './db/index.js'
 import { installAccess } from './middleware/access.js'
 import { protectConsole, rememberSecret, redactSecrets } from './utils/secrets.js'
+import { tenantContext } from './services/tenant-context.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(__dirname, '../..')
 
 const app = new Hono()
-for (const row of sqlite.prepare('SELECT api_key FROM ai_service_configs').all() as { api_key: string }[]) rememberSecret(row.api_key)
+app.onError((error, c) => {
+  const status = 'status' in error && typeof error.status === 'number' ? error.status :
+    'code' in error && String(error.code).startsWith('SQLITE_CONSTRAINT') ? 400 : 500
+  return c.json({ code: status, message: status === 500 ? '服务器内部错误' : status === 400 ? '数据关联无效或输入冲突' : error.message }, status as any)
+})
+for (const row of sqlite.prepare('SELECT api_key,tenant_id FROM ai_service_configs').all() as { api_key: string; tenant_id: string }[]) rememberSecret(row.api_key, row.tenant_id)
 protectConsole()
 app.use('/api/*', async (c, next) => {
   await next()
   if (c.res.headers.get('Content-Type')?.includes('application/json')) {
     const body = await c.res.clone().json()
-    c.res = new Response(JSON.stringify(redactSecrets(body)), { status: c.res.status, headers: c.res.headers })
+    c.res = new Response(JSON.stringify(redactSecrets(body, (c as any).get('businessTenant') || '')), { status: c.res.status, headers: c.res.headers })
     c.res.headers.delete('Content-Length')
   }
 })
@@ -91,7 +97,7 @@ app.use('/static/*', async (c, next) => {
   await next()
   c.header('Cache-Control', 'private, no-store')
 })
-app.use('/static/*', serveStatic({ root: DATA_ROOT }))
+app.use('/static/*', serveStatic({ root: STORAGE_ROOT, rewriteRequestPath: value => value.replace(/^\/static/, '') }))
 
 // Serve frontend (production build) — 桌面版由主进程注入 FRONTEND_DIST（resources/frontend）
 const distPath = process.env.FRONTEND_DIST || path.join(projectRoot, 'frontend', 'dist')
@@ -101,6 +107,8 @@ app.get('*', serveStatic({ root: distPath, path: 'index.html' }))
 const port = Number(process.env.PORT || 5679)
 console.log(`🚀 Huobao Drama TS server on http://localhost:${port}`)
 
-await resumeInterruptedTasks()
+for (const company of sqlite.prepare("SELECT id FROM tenants WHERE kind='company'").all() as { id: string }[]) {
+  await tenantContext.run({ tenantId: company.id }, () => resumeInterruptedTasks())
+}
 
 serve({ fetch: app.fetch, port })

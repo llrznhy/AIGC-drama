@@ -6,6 +6,7 @@
 import { mastra } from '../mastra/index.js'
 import { buildAgentRequestContext } from '../agents/context.js'
 import { logTaskError, logTaskProgress, logTaskStart, logTaskSuccess } from '../utils/task-logger.js'
+import { currentTenant, companyJob } from './tenant-context.js'
 
 export type ExtractTarget = 'characters' | 'scenes' | 'props'
 export const EXTRACT_TARGETS: ExtractTarget[] = ['characters', 'scenes', 'props']
@@ -18,7 +19,7 @@ export interface ExtractTask {
 }
 
 const tasks = new Map<string, ExtractTask>()
-const keyOf = (episodeId: number, target: string) => `${episodeId}:${target}`
+const keyOf = (episodeId: number, target: string) => `${currentTenant()}:${episodeId}:${target}`
 
 /** 每类资产的提取指令：限定只提取该类型，并要求与已有数据去重合并 */
 const EXTRACT_MESSAGES: Record<ExtractTarget, string> = {
@@ -36,7 +37,7 @@ export function startExtraction(episodeId: number, dramaId: number, target: Extr
   tasks.set(key, task)
 
   logTaskStart('Extract', target, { episodeId, dramaId, model: opts.model || undefined, configId: opts.configId || undefined })
-  ;(async () => {
+  companyJob(() => { void (async () => {
     const agent = mastra.getAgent('extractor')
     if (!agent) throw new Error('提取 Agent 不可用')
     const requestContext = buildAgentRequestContext({
@@ -77,7 +78,7 @@ export function startExtraction(episodeId: number, dramaId: number, target: Extr
       task.finished_at = new Date().toISOString()
       task.error = err?.message || '提取失败'
       logTaskError('Extract', target, { episodeId, error: err?.message })
-    })
+    }) })
   return true
 }
 

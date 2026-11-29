@@ -7,6 +7,8 @@ import { spawn, execFileSync } from 'node:child_process'
 import { createServer } from 'node:net'
 import Database from 'better-sqlite3'
 import { migrateAuth } from '../src/db/auth-migrations.js'
+import { initSqliteSchema } from '../src/db/sqlite-schema.js'
+import { migrateTenants } from '../src/db/tenant-migrations.js'
 import { createAccount } from '../src/services/auth.js'
 
 test('真实 Hono 服务使用临时库：管理员页面/API/媒体与普通用户边界', { timeout: 30000 }, async () => {
@@ -15,6 +17,8 @@ test('真实 Hono 服务使用临时库：管理员页面/API/媒体与普通用
   const db = new Database(file)
   migrateAuth(db)
   await createAccount(db, 'admin@example.test', 'admin-test-password', 'admin')
+  initSqliteSchema(db)
+  migrateTenants(db)
   db.close()
   execFileSync(process.execPath, ['--import', 'tsx', 'scripts/auth-db.ts', 'migrate', file], { stdio: 'pipe' })
   const backupFile = path.join(dir, 'backup.sqlite3')

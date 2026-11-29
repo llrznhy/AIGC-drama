@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID, createHash, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
+import { HISTORY_TENANT } from '../db/tenant-migrations.js'
 
 const scrypt = (password: string, salt: string) => new Promise<Buffer>((resolve, reject) => {
   scryptCallback(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 },
@@ -32,21 +33,36 @@ export async function createAccount(db: Database, email: string, password: strin
   const userId = randomUUID(), tenantId = randomUUID(), now = new Date().toISOString()
   db.transaction(() => {
     db.prepare('INSERT INTO users (id,email,password_hash,platform_role,created_at) VALUES (?,?,?,?,?)').run(userId, email, hash, role, now)
-    db.prepare('INSERT INTO tenants VALUES (?,?,?)').run(tenantId, role === 'admin' ? '历史业务管理' : '个人工作空间', now)
-    db.prepare('INSERT INTO tenant_memberships VALUES (?,?,?,?)').run(tenantId, userId, 'owner', now)
+    if (companyMode(db)) {
+      if (role === 'admin') db.prepare('INSERT INTO tenant_memberships VALUES (?,?,?,?)').run(HISTORY_TENANT, userId, 'owner', now)
+    } else {
+      db.prepare('INSERT INTO tenants VALUES (?,?,?)').run(tenantId, role === 'admin' ? '历史业务管理' : '个人工作空间', now)
+      db.prepare('INSERT INTO tenant_memberships VALUES (?,?,?,?)').run(tenantId, userId, 'owner', now)
+    }
   })()
   return userId
 }
 export function newSession(db: Database, userId: string) {
-  const tenant = db.prepare('SELECT tenant_id FROM tenant_memberships WHERE user_id=? LIMIT 1').get(userId) as any
+  const tenant = companyMode(db)
+    ? db.prepare("SELECT m.tenant_id FROM tenant_memberships m JOIN tenants t ON m.tenant_id=t.id WHERE m.user_id=? AND t.kind='company' ORDER BY t.created_at,t.id LIMIT 1").get(userId) as any
+    : db.prepare('SELECT tenant_id FROM tenant_memberships WHERE user_id=? LIMIT 1').get(userId) as any
   const token = randomBytes(32).toString('base64url')
   db.prepare('DELETE FROM user_sessions WHERE expires_at <= ?').run(Date.now())
-  db.prepare('INSERT INTO user_sessions VALUES (?,?,?,?,?)').run(tokenHash(token), userId, tenant.tenant_id, Date.now() + SESSION_TTL * 1000, new Date().toISOString())
+  db.prepare('INSERT INTO user_sessions VALUES (?,?,?,?,?)').run(tokenHash(token), userId, tenant?.tenant_id || 'waiting-room', Date.now() + SESSION_TTL * 1000, new Date().toISOString())
   return token
 }
 export function sessionUser(db: Database, token?: string) {
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null
-  return db.prepare(`SELECT u.id,u.email,u.platform_role,s.tenant_id FROM user_sessions s
+  const user = db.prepare(`SELECT u.id,u.email,u.platform_role,s.tenant_id FROM user_sessions s
     JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.status='active'`).get(tokenHash(token), Date.now()) as
-    { id: string; email: string; platform_role: string; tenant_id: string } | undefined
+    { id: string; email: string; platform_role: string; tenant_id: string | null; tenant_role?: string } | undefined
+  if (user && companyMode(db)) {
+    const membership = db.prepare("SELECT m.role FROM tenant_memberships m JOIN tenants t ON t.id=m.tenant_id WHERE m.user_id=? AND m.tenant_id=? AND t.kind='company'").get(user.id, user.tenant_id) as any
+    user.tenant_role = membership?.role
+    if (!membership) user.tenant_id = null
+  }
+  return user
+}
+function companyMode(db: Database) {
+  return Boolean(db.prepare('SELECT 1 FROM auth_migrations WHERE version=2').get())
 }

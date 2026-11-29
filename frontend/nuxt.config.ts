@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 
 export default defineNuxtConfig({
   srcDir: 'app/',
+  css: ['~/assets/management.css'],
   ssr: false,
   devtools: { enabled: false },
   experimental: {

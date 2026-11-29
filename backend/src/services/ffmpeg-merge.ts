@@ -11,11 +11,10 @@ import { logTaskError, logTaskStart, logTaskSuccess } from '../utils/task-logger
 import { extractVideoPoster } from '../utils/video-poster.js'
 import { ffmpeg, checkFfmpegSuite } from '../utils/ffmpeg.js'
 import { DATA_ROOT, STORAGE_ROOT } from '../utils/paths.js'
+import { absoluteMediaPath, tenantSubdir } from '../utils/tenant-media.js'
 
 function toAbsPath(relativePath: string): string {
-  if (path.isAbsolute(relativePath)) return relativePath
-  if (relativePath.startsWith('static/')) return path.join(DATA_ROOT, relativePath)
-  return path.join(STORAGE_ROOT, relativePath)
+  return absoluteMediaPath(relativePath)
 }
 
 /**
@@ -87,7 +86,7 @@ export async function mergeEpisodeVideos(episodeId: number, dramaId: number, sto
 
 async function doMerge(mergeId: number, episodeId: number, videos: string[]) {
   // 生成 concat 列表文件
-  const listDir = path.join(STORAGE_ROOT, 'temp')
+  const listDir = path.join(STORAGE_ROOT, tenantSubdir('temp'))
   fs.mkdirSync(listDir, { recursive: true })
   const listPath = path.join(listDir, `${uuid()}.txt`)
 
@@ -97,7 +96,7 @@ async function doMerge(mergeId: number, episodeId: number, videos: string[]) {
   fs.writeFileSync(listPath, listContent, 'utf-8')
 
   // 输出文件
-  const outputDir = path.join(STORAGE_ROOT, 'merged')
+  const outputDir = path.join(STORAGE_ROOT, tenantSubdir('merged'))
   fs.mkdirSync(outputDir, { recursive: true })
   const outputFilename = `${uuid()}.mp4`
   const outputPath = path.join(outputDir, outputFilename)
@@ -129,7 +128,7 @@ async function doMerge(mergeId: number, episodeId: number, videos: string[]) {
   // 获取时长
   const duration = await getVideoDuration(outputPath)
 
-  const mergedRelative = `static/merged/${outputFilename}`
+  const mergedRelative = `static/${tenantSubdir('merged')}/${outputFilename}`
 
   // 成片海报帧（导出页封面用）
   await extractVideoPoster(mergedRelative)

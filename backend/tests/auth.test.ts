@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 import { Hono } from 'hono'
-import { installAccess } from '../src/middleware/access.js'
+import { authRoutes, adminOnly, csrf } from '../src/routes/auth.js'
 import { migrateAuth, requireAuthMigration } from '../src/db/auth-migrations.js'
 import { createAccount, tokenHash } from '../src/services/auth.js'
 import { requestLogger, errorHandler } from '../src/middleware/logger.js'
@@ -23,7 +23,10 @@ test('增量迁移、注册会话、CSRF 与管理员业务边界', async () => 
     await createAccount(db, 'admin@example.test', 'admin-test-password', 'admin')
     const app = new Hono()
     app.use('*', errorHandler)
-    installAccess(app, db)
+    app.use('/api/*', csrf)
+    app.route('/api/v1/auth', authRoutes(db))
+    app.use('/api/*', (c, next) => c.req.path === '/api/v1/health' ? next() : adminOnly(db)(c, next))
+    app.use('/static/*', adminOnly(db))
     app.get('/api/v1/health', c => c.json({ status: 'ok' }))
     app.get('/api/v1/dramas', c => c.json(db.prepare('SELECT * FROM dramas').all()))
     app.get('/api/v1/ai-configs', c => c.json({ protected: true }))

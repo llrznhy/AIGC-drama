@@ -1,5 +1,5 @@
 import { api } from './useApi'
-export interface AuthUser { id: string; email: string; platform_role: 'user' | 'admin'; tenant_id: string }
+export interface AuthUser { id: string; email: string; platform_role: 'user' | 'admin'; tenant_id: string | null; tenant_role?: 'owner' | 'admin' | 'member' }
 export function useAuth() {
   const user = useState<AuthUser | null>('auth-user', () => null)
   const restored = useState('auth-restored', () => false)

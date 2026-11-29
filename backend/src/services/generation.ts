@@ -6,6 +6,10 @@ import { db, getInsertId, schema } from '../db/index.js'
 import { and, desc, eq, gt, type SQL } from 'drizzle-orm'
 import fs from 'node:fs'
 import { getAbsolutePath } from '../utils/storage.js'
+import { signedMediaUrl } from './media-signatures.js'
+import { companyJob } from './tenant-context.js'
+import { localMediaReference } from '../utils/tenant-media.js'
+import { sqlite } from '../db/index.js'
 import { downloadVideo, safeTaskError } from './video-download.js'
 import { prepareReferenceAudio, resolveReferenceAudioUrls } from './reference-audio.js'
 import { getActiveConfig, getConfigById } from './ai.js'
@@ -23,7 +27,7 @@ const videoSubmissions = new Set<number>()
 function runBackground(id: number, job: () => Promise<void>) {
   if (activeTasks.has(id)) return
   activeTasks.add(id)
-  void job().catch(error => failTask(id, safeTaskError(error))).finally(() => activeTasks.delete(id))
+  companyJob(() => { void job().catch(error => failTask(id, safeTaskError(error))).finally(() => activeTasks.delete(id)) })
 }
 
 const taskLabel = (type: TaskType) => (type === 'image' ? 'ImageTask' : 'VideoTask')
@@ -594,7 +598,7 @@ export async function recoverVideoTask(id: number): Promise<void> {
     const config = record.taskId && !record.resultUrl ? await recoveryConfig(record) : null
     await db.update(schema.sysTask).set({ status: 'processing', errorMsg: null, errorCode: null,
       stage: record.resultUrl ? 'downloading' : record.stage === 'transferring' || record.errorCode === 'delivery_failed' ? 'transferring' : 'polling', updatedAt: now() }).where(eq(schema.sysTask.id, id))
-    void (async () => {
+    companyJob(() => { void (async () => {
       if (record.resultUrl) {
         await handleVideoComplete(record, record.resultUrl, parseTaskParams(record.params).resultDuration)
         const [fresh] = await db.select().from(schema.sysTask).where(eq(schema.sysTask.id, id))
@@ -610,7 +614,7 @@ export async function recoverVideoTask(id: number): Promise<void> {
       }
       await markPolling(id, record.taskId!)
       await pollTask(record, originalConfig, record.taskId!)
-    })().catch(error => failTask(id, safeTaskError(error), 'recovery_failed')).finally(() => activeTasks.delete(id))
+    })().catch(error => failTask(id, safeTaskError(error), 'recovery_failed')).finally(() => activeTasks.delete(id)) })
   } catch (error) {
     activeTasks.delete(id)
     throw error
@@ -644,8 +648,8 @@ async function normalizeReferenceImages(refs: string[] | null | undefined): Prom
 
   const normalized = await Promise.all(deduped.map(async (value) => {
     if (value.startsWith('data:image/')) return value
-    if (value.startsWith('static/') || value.startsWith('/static/')) {
-      const localPath = value.startsWith('/static/') ? value.slice(1) : value
+      const localPath = localMediaReference(value)
+      if (localPath) {
       try {
         return await readImageAsCompressedDataUrl(localPath, {
           maxWidth: 768,
@@ -680,8 +684,8 @@ async function normalizeVideoReferenceUrl(value: string | null | undefined): Pro
   const raw = String(value || '').trim()
   if (!raw) return null
   if (raw.startsWith('data:image/')) return raw
-  if (raw.startsWith('static/') || raw.startsWith('/static/')) {
-    const localPath = raw.startsWith('/static/') ? raw.slice(1) : raw
+  const localPath = localMediaReference(raw)
+  if (localPath) {
     try {
       // 视频参考图直接编码原文件，保留原始尺寸、格式、透明通道和画质。
       return readImageAsDataUrl(localPath)
@@ -709,8 +713,9 @@ async function normalizeVideoReferenceUrls(refs: string[] | null | undefined): P
 function resolvePublicMediaUrl(value: string | null | undefined, kind: 'video' | 'audio' | 'file'): string | null {
   const raw = String(value || '').trim()
   if (!raw) return null
-  if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) return raw
-  if (raw.startsWith('static/') || raw.startsWith('/static/')) {
+  const local = localMediaReference(raw)
+  if (!local && (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:'))) return raw
+  if (local) {
     const base = (process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '')
     if (!base) {
       const label = kind === 'video' ? '视频' : kind === 'audio' ? '音频' : '文件'
@@ -719,8 +724,8 @@ function resolvePublicMediaUrl(value: string | null | undefined, kind: 'video' |
         `请在 backend/.env 配置 PUBLIC_BASE_URL（如 https://your-domain.com）后重试，或改用公网 URL。`,
       )
     }
-    const p = raw.startsWith('/') ? raw : `/${raw}`
-    return `${base}${p}`
+    const p = `/${local}`
+    return signedMediaUrl(sqlite, p, base)
   }
   return raw
 }

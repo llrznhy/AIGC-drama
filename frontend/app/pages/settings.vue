@@ -4,7 +4,7 @@
       <aside class="settings-nav">
         <div class="nav-group">
           <div class="nav-group-label">{{ t('settings.groupBase') }}</div>
-          <button v-for="nt in baseTabs" :key="nt.id" :class="['nav-item', { active: tab === nt.id }]" @click="tab = nt.id">
+          <button v-for="nt in baseTabs" :key="nt.id" :class="['nav-item', { active: tab === nt.id }]" :disabled="!isPlatformAdmin && ['agents', 'storage', 'about'].includes(nt.id)" :title="!isPlatformAdmin && ['agents', 'storage', 'about'].includes(nt.id) ? '仅平台管理员可管理' : undefined" @click="tab = nt.id">
             <component :is="nt.icon" :size="14" />
             {{ nt.label }}
           </button>
@@ -38,6 +38,7 @@
                   :key="l.value"
                   type="button"
                   :class="['lang-option', { on: contentLanguage === l.value }]"
+                  :disabled="!isPlatformAdmin"
                   @click="setContentLanguage(l.value)"
                 >{{ l.label }}</button>
               </div>
@@ -56,13 +57,14 @@
             <div class="banned-body">
               <textarea
                 v-model="bannedText"
+                :readonly="!isPlatformAdmin"
                 class="textarea banned-textarea"
                 rows="6"
                 :placeholder="t('settings.banned.placeholder')"
               />
               <div class="banned-foot">
                 <span class="config-sub">{{ t('settings.banned.hint', { n: bannedParsed.length }) }}</span>
-                <button class="btn btn-sm btn-primary" :disabled="bannedSaving || !bannedDirty" @click="saveBannedWords">
+                <button class="btn btn-sm btn-primary" :disabled="!isPlatformAdmin || bannedSaving || !bannedDirty" @click="saveBannedWords">
                   <Loader2 v-if="bannedSaving" :size="12" class="animate-spin" />
                   {{ t('common.save') }}
                 </button>
@@ -116,7 +118,7 @@
               </a>
             </p>
             <div class="huobao-quick-row">
-              <input v-model="huobaoApiKey" class="input" type="password" placeholder="Huobao API Key" />
+              <input v-model="huobaoApiKey" class="input" type="password" placeholder="Huobao API Key" :disabled="!canManageModels" />
               <div class="lang-picker">
                 <button
                   type="button"
@@ -129,7 +131,7 @@
                   @click="huobaoRegion = 'com'"
                 >{{ t('settings.ai.regionCom') }}</button>
               </div>
-              <button class="btn btn-primary" :disabled="huobaoSaving" @click="applyHuobaoQuickConfig">
+              <button class="btn btn-primary" :disabled="!canManageModels || huobaoSaving" @click="applyHuobaoQuickConfig">
                 <Loader2 v-if="huobaoSaving" :size="13" class="animate-spin" />
                 <Sparkles v-else :size="13" />
                 {{ t('settings.ai.applyQuick') }}
@@ -162,6 +164,7 @@
                 v-for="st in serviceTypes"
                 :key="st.type"
                 class="template-type-chip"
+                :disabled="!canManageModels"
                 @click="startAddCfg(st.type)"
               >
                 {{ st.label }}
@@ -176,7 +179,7 @@
                   <div class="svc-group-sub">{{ serviceMeta[st.type].desc }}</div>
                 </div>
                 <span v-if="countActive(st.type)" class="tag tag-accent">{{ t('settings.ai.activeCount', { n: countActive(st.type) }) }}</span>
-                <button class="btn btn-ghost btn-sm ml-auto" @click="startAddCfg(st.type)"><Plus :size="13" /> {{ t('common.add') }}</button>
+                <button class="btn btn-ghost btn-sm ml-auto" :disabled="!canManageModels" @click="startAddCfg(st.type)"><Plus :size="13" /> {{ t('common.add') }}</button>
               </div>
               <div v-for="c in byType(st.type)" :key="c.id" class="config-row">
                 <div class="provider-badge" :class="{ 'has-icon': !!providerIconUrl(c.provider) }" :data-provider="c.provider">
@@ -193,6 +196,7 @@
                     <button
                       v-for="m in c.model" :key="m" type="button"
                       :class="['cfg-model-chip mono', { 'is-default': isDefaultModel(st.type, c, m) }]"
+                      :disabled="!canManageModels"
                       :title="isDefaultModel(st.type, c, m) ? t('settings.ai.currentDefault') : t('settings.ai.setDefault')"
                       @click="setDefaultModel(st.type, c, m)"
                     >
@@ -202,13 +206,13 @@
                   </div>
                   <div class="config-sub mono truncate">{{ c.base_url || t('settings.ai.noBaseUrl') }}</div>
                 </div>
-                <button v-if="st.type === 'text'" class="btn btn-ghost btn-sm" @click="testExistingCfg(c)">{{ t('settings.ai.test') }}</button>
+                <button :disabled="!canManageModels" v-if="st.type === 'text'" class="btn btn-ghost btn-sm" @click="testExistingCfg(c)">{{ t('settings.ai.test') }}</button>
                 <label class="config-switch">
-                  <input type="checkbox" class="sr-only" :checked="c.is_active" @change="toggleCfg(c)">
+                  <input type="checkbox" class="sr-only" :checked="c.is_active" :disabled="!canManageModels" @change="toggleCfg(c)">
                   <span class="switch" :class="{ on: c.is_active }"></span>
                 </label>
-                <button class="btn btn-ghost btn-icon btn-sm" @click="startEditCfg(c)"><Pencil :size="13" /></button>
-                <button class="btn btn-danger btn-icon btn-sm" @click="delCfg(c.id)"><Trash2 :size="13" /></button>
+                <button class="btn btn-ghost btn-icon btn-sm" :disabled="!canManageModels" @click="startEditCfg(c)"><Pencil :size="13" /></button>
+                <button class="btn btn-danger btn-icon btn-sm" :disabled="!canManageModels" @click="delCfg(c.id)"><Trash2 :size="13" /></button>
               </div>
               <p v-if="!byType(st.type).length" class="config-empty">{{ t('settings.common.empty') }}</p>
             </section>
@@ -227,7 +231,7 @@
                 <span class="svc-group-title">{{ t('settings.styles.allTitle') }}</span>
                 <div class="svc-group-sub">{{ t('settings.styles.count', { active: stylePresets.filter(p => p.is_active).length, total: stylePresets.length }) }}</div>
               </div>
-              <button class="btn btn-ghost btn-sm ml-auto" @click="startAddStyle"><Plus :size="13" /> {{ t('common.add') }}</button>
+              <button class="btn btn-ghost btn-sm ml-auto" :disabled="!isPlatformAdmin" @click="startAddStyle"><Plus :size="13" /> {{ t('common.add') }}</button>
             </div>
             <div v-for="p in stylePresets" :key="p.id" class="config-row">
               <div class="provider-badge style-badge"><Palette :size="15" /></div>
@@ -241,11 +245,11 @@
                 <div v-if="p.description" class="config-sub truncate">{{ p.description }}</div>
               </div>
               <label class="config-switch">
-                <input type="checkbox" class="sr-only" :checked="p.is_active" @change="toggleStyle(p)">
+                <input type="checkbox" class="sr-only" :checked="p.is_active" :disabled="!isPlatformAdmin" @change="toggleStyle(p)">
                 <span class="switch" :class="{ on: p.is_active }"></span>
               </label>
-              <button class="btn btn-ghost btn-icon btn-sm" @click="startEditStyle(p)"><Pencil :size="13" /></button>
-              <button class="btn btn-danger btn-icon btn-sm" @click="styleToDelete = p"><Trash2 :size="13" /></button>
+              <button class="btn btn-ghost btn-icon btn-sm" :disabled="!isPlatformAdmin" @click="startEditStyle(p)"><Pencil :size="13" /></button>
+              <button class="btn btn-danger btn-icon btn-sm" :disabled="!isPlatformAdmin" @click="styleToDelete = p"><Trash2 :size="13" /></button>
             </div>
             <p v-if="!stylePresets.length" class="config-empty">{{ t('settings.styles.empty') }}</p>
           </section>
@@ -726,6 +730,9 @@ const { t, locale } = useI18n()
 
 const showBrandImage = ref(true)
 const tab = ref('ai')
+const { user: settingsUser } = useAuth()
+const isPlatformAdmin = computed(() => settingsUser.value?.platform_role === 'admin')
+const canManageModels = computed(() => ['owner', 'admin'].includes(settingsUser.value?.tenant_role || ''))
 const baseTabs = computed(() => [
   { id: 'ai', label: t('settings.tabs.ai'), icon: Cpu },
   { id: 'general', label: t('settings.tabs.general'), icon: Languages },
@@ -1286,7 +1293,10 @@ async function saveStyle() {
   } catch (e) { toastError(e) }
 }
 
-onMounted(() => { loadCfgs(); loadAgents(); loadAllSkills(); loadAgentPrompt(selectedAgent.value); loadStylePresets() })
+onMounted(() => {
+  loadCfgs(); loadStylePresets()
+  if (isPlatformAdmin.value) { loadAgents(); loadAllSkills(); loadAgentPrompt(selectedAgent.value) }
+})
 
 // ===== 应用内引导（设置页）：快捷配置 + 手动模板两步 =====
 const SETTINGS_TOUR = [

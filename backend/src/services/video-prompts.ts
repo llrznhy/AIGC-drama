@@ -7,6 +7,7 @@ import { db, schema } from '../db/index.js'
 import { mastra } from '../mastra/index.js'
 import { buildAgentRequestContext } from '../agents/context.js'
 import { logTaskError, logTaskProgress, logTaskStart, logTaskSuccess } from '../utils/task-logger.js'
+import { currentTenant, companyJob } from './tenant-context.js'
 
 export interface VideoPromptBatchStatus {
   status: 'running' | 'done' | 'error'
@@ -19,7 +20,8 @@ export interface VideoPromptBatchStatus {
   error?: string
 }
 
-const tasks = new Map<number, VideoPromptBatchStatus>()
+const tasks = new Map<string, VideoPromptBatchStatus>()
+const taskKey = (id: number) => `${currentTenant()}:${id}`
 
 /** 启动批量生成（立即返回）；运行中返回 started:false,total:-1；无待生成分镜返回 started:false,total:0；
  *  传入 storyboardIds 时只处理所选分镜（即使已有提示词也重新生成），否则处理全部缺失提示词的分镜 */
@@ -29,7 +31,7 @@ export async function startVideoPromptBatch(
   opts: { model?: string; configId?: number } = {},
   storyboardIds?: number[],
 ): Promise<{ started: boolean; total: number }> {
-  if (tasks.get(episodeId)?.status === 'running') return { started: false, total: -1 }
+  if (tasks.get(taskKey(episodeId))?.status === 'running') return { started: false, total: -1 }
 
   const sbs = await db.select().from(schema.storyboards)
     .where(eq(schema.storyboards.episodeId, episodeId))
@@ -54,10 +56,10 @@ export async function startVideoPromptBatch(
     failed: 0,
     started_at: new Date().toISOString(),
   }
-  tasks.set(episodeId, task)
+  tasks.set(taskKey(episodeId), task)
 
   logTaskStart('VideoPrompt', 'batch', { episodeId, dramaId, total: pending.length, model: opts.model || undefined })
-  ;(async () => {
+  companyJob(() => { void (async () => {
     const agent = mastra.getAgent('prompt_generator')
     if (!agent) throw new Error('视频提示词 Agent 不可用')
     const requestContext = buildAgentRequestContext({
@@ -99,10 +101,10 @@ export async function startVideoPromptBatch(
       task.finished_at = new Date().toISOString()
       task.error = err?.message || '批量生成失败'
       logTaskError('VideoPrompt', 'batch', { episodeId, error: err?.message })
-    })
+    }) })
   return { started: true, total: pending.length }
 }
 
 export function getVideoPromptBatchStatus(episodeId: number): VideoPromptBatchStatus | null {
-  return tasks.get(episodeId) || null
+  return tasks.get(taskKey(episodeId)) || null
 }

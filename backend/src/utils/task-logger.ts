@@ -46,7 +46,7 @@ export function redactUrl(rawUrl: string) {
   try {
     const url = new URL(rawUrl)
     for (const key of [...url.searchParams.keys()]) {
-      if (/key|token|sign|credential|secret/i.test(key)) {
+      if (/key|token|sign|credential|secret|^ms$/i.test(key)) {
         url.searchParams.set(key, '***')
       }
     }
@@ -55,7 +55,7 @@ export function redactUrl(rawUrl: string) {
     return url.toString()
   } catch {
     return rawUrl
-      .replace(/([?&](?:key|api_key|apikey|token|access_token|sign|signature|sig)=)[^&]+/gi, '$1***')
+      .replace(/([?&](?:key|api_key|apikey|token|access_token|sign|signature|sig|ms)=)[^&]+/gi, '$1***')
   }
 }
 

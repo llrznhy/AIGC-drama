@@ -1,6 +1,8 @@
 <template>
-  <h2>账号已创建，工作空间暂未开放</h2>
-  <p>{{ user?.email }}</p><p>租户隔离完成后将开放工作空间。</p>
+  <h2>等待加入公司</h2>
+  <p>{{ user?.email }}</p><p>请联系公司管理员，将此邮箱添加为公司成员。</p>
+  <p><NuxtLink to="/company">查看或选择所属公司</NuxtLink></p>
+  <p v-if="user?.platform_role === 'admin'"><NuxtLink to="/platform">平台用户与公司管理</NuxtLink></p>
   <button class="btn" @click="logout">退出登录</button>
 </template>
 <script setup lang="ts">

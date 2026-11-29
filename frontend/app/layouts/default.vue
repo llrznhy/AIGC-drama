@@ -100,9 +100,9 @@ watch(locale, checkAiConfigs)
 /* === Header === */
 .header {
   display: flex; align-items: center;
-  height: 60px; flex-shrink: 0;
-  padding: 0 24px;
-  gap: 32px;
+  min-height: 64px; flex-shrink: 0; flex-wrap: wrap;
+  padding: 12px 24px;
+  gap: 16px;
   background: var(--header-bg);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
@@ -110,7 +110,7 @@ watch(locale, checkAiConfigs)
   position: relative; z-index: 10;
 }
 
-.header-left { display: flex; align-items: center; }
+.header-left { display: flex; align-items: center; flex-shrink: 0; }
 
 .brand {
   display: flex; align-items: center; gap: 11px;
@@ -159,7 +159,7 @@ watch(locale, checkAiConfigs)
 
 /* Nav — pill segmented group */
 .header-nav {
-  display: flex; gap: 2px;
+  display: flex; gap: 2px; flex-shrink: 0;
   padding: 3px;
   border-radius: var(--radius-pill);
   background: var(--overlay-track);
@@ -168,7 +168,7 @@ watch(locale, checkAiConfigs)
 /* Header 右侧 — 语言切换器 */
 .header-right {
   margin-left: auto;
-  display: flex; align-items: center;
+  display: flex; align-items: center; gap: 8px; min-width: 0;
 }
 /* GitHub 入口 — 与 ThemeToggle 同款圆形图标按钮 */
 .github-link {
@@ -230,4 +230,16 @@ watch(locale, checkAiConfigs)
 
 /* Content */
 .content { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+@media (max-width: 1200px) {
+  .header { gap: 12px; padding: 12px 20px; }
+  .header-nav { margin-left: auto; }
+  .header-right { width: 100%; justify-content: flex-end; }
+  .header-right :deep(.account) { flex: 1; }
+}
+@media (max-width: 680px) {
+  .header { padding: 10px 14px; }
+  .header-right { flex-wrap: wrap; justify-content: flex-start; }
+  .header-right :deep(.account) { flex-basis: calc(100% - 44px); }
+  .github-link { display: none; }
+}
 </style>
