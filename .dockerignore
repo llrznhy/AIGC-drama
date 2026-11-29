@@ -21,3 +21,27 @@ data
 # 桌面发布与密钥配置不参与服务端镜像构建
 desktop
 **/.env*
+
+# 私有备份、验收副本、凭据和运行时产物（包括工作区外的同名文件）
+backups
+tmp
+temp
+deploy/secrets
+deploy/transfer
+deploy/backups
+deploy/demo.env
+configs
+.aws
+.ssh
+.codex
+.agents
+**/*.sqlite*
+**/*.db
+**/*.bak*
+**/*.pem
+**/*.key
+**/*.p12
+**/.npmrc
+backend/workspace/*
+!backend/workspace/skills/
+!backend/workspace/prompts/

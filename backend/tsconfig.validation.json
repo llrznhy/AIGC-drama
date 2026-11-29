@@ -18,6 +18,9 @@
     "tests/tenant-agent-probe.ts",
     "scripts/history-acceptance-prepare.ts",
     "scripts/history-acceptance-server.ts",
-    "scripts/history-acceptance-browser.ts"
+    "scripts/history-acceptance-browser.ts",
+    "tests/deployment.test.ts",
+    "tests/deployment-proxy.test.ts",
+    "tests/deployment-backup.test.ts"
   ]
 }

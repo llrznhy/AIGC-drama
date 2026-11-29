@@ -1,47 +1,77 @@
-# 火宝短剧 Docker 一体化部署：应用 + Watchtower（自动拉新镜像重建容器，支撑应用内一键更新）
-#
-# 使用：
-#   1. 复制 .env.example 为 .env 并修改 WATCHTOWER_TOKEN（两端必须一致）
-#   2. docker compose up -d
-#   3. 访问 http://localhost:5679 ，设置页「关于更新」可检查/一键更新
-#
-# 数据持久化在命名卷 huobao-data（SQLite + 生成的图片/视频 + 可在线编辑的 workspace/skills）。
-
+# 单台 Linux / 单应用实例。显式使用 --env-file deploy/demo.env。
+name: huobao-demo
 services:
+  db:
+    image: postgres:16.16-bookworm
+    environment:
+      POSTGRES_DB: huobao
+      POSTGRES_USER: huobao
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [postgres_password]
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    logging: &logs
+      driver: json-file
+      options: {max-size: 10m, max-file: '3'}
   app:
-    image: huobao/huobao-drama:latest
+    image: ${APP_IMAGE:?请设置带版本号的 APP_IMAGE}
     build:
       context: .
       args:
-        # 构建时注入版本号（发布镜像时务必指定，如 HUOBAO_VERSION=1.2.0）
-        HUOBAO_VERSION: ${HUOBAO_VERSION:-dev}
-    ports:
-      - "5679:5679"
+        HUOBAO_VERSION: ${APP_VERSION:?请设置 APP_VERSION}
+    init: true
     environment:
-      # 配置后设置页「关于更新」出现「立即更新」按钮；删除这两行则退化为手动更新提示
-      HUOBAO_WATCHTOWER_URL: http://watchtower:8080
-      HUOBAO_WATCHTOWER_TOKEN: ${WATCHTOWER_TOKEN:-please-change-me}
-      # 发布清单（默认 GitHub Releases latest.json，与桌面版同一份）
-      # HUOBAO_UPDATE_FEED: https://github.com/chatfire-AI/huobao-drama/releases/latest/download/latest.json
-    volumes:
-      - huobao-data:/app/data
-    labels:
-      # Watchtower --label-enable：只更新显式标记的容器
-      com.centurylinklabs.watchtower.enable: "true"
+      DB_DRIVER: postgres
+      POSTGRES_HOST: db
+      POSTGRES_DB: huobao
+      POSTGRES_USER: huobao
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      PUBLIC_ORIGIN: https://${DEMO_DOMAIN:?请设置域名}
+      PUBLIC_BASE_URL: https://${DEMO_DOMAIN:?请设置域名}
+      TRUST_PROXY: '1'
+      HUOBAO_SKIP_TASK_RECOVERY: ${SKIP_TASK_RECOVERY:-1}
+    secrets: [postgres_password]
+    volumes: [app-data:/app/data]
+    networks: [edge, database]
+    depends_on:
+      db: {condition: service_healthy}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 60s
     restart: unless-stopped
-
-  watchtower:
-    image: containrrr/watchtower:latest
-    command: >
-      --http-api-update
-      --http-api-token ${WATCHTOWER_TOKEN:-please-change-me}
-      --label-enable
-      --cleanup
-      --rolling-restart
-      --interval 86400
+    logging: *logs
+  proxy:
+    image: caddy:2.11.9-alpine
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      DEMO_DOMAIN: ${DEMO_DOMAIN:?请设置域名}
+      ACME_EMAIL: ${ACME_EMAIL:?请设置证书联系邮箱}
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    depends_on:
+      app: {condition: service_healthy}
     restart: unless-stopped
-
+    logging: *logs
+secrets:
+  postgres_password:
+    file: ./deploy/secrets/postgres_password
 volumes:
-  huobao-data:
+  postgres-data:
+  app-data:
+  caddy-data:
+  caddy-config:
+networks:
+  edge:
+  database:
+    internal: true

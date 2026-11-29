@@ -1,66 +1,54 @@
-# syntax=docker/dockerfile:1
-
-# ===== 前端构建：Nuxt generate 产出静态站点 =====
-FROM node:22-bookworm-slim AS frontend-build
+# 仅使用引擎内置的稳定 Dockerfile 语法，避免额外拉取语法前端镜像。
+ARG NODE_IMAGE=node:22.23.5-bookworm-slim
+FROM ${NODE_IMAGE} AS frontend-build
 WORKDIR /build/frontend
+ENV NUXT_TELEMETRY_DISABLED=1
 COPY frontend/package.json frontend/package-lock.json ./
-# lockfile 的 resolved 可能指向带鉴权的私有 registry（开发者本机 .npmrc），镜像内会 401。
-# 构建期删除 resolved 字段（integrity 校验不受影响），让 npm 统一走公共 registry
-RUN node -e "const fs=require('fs');const l=JSON.parse(fs.readFileSync('package-lock.json'));for(const p of Object.values(l.packages||{}))delete p.resolved;fs.writeFileSync('package-lock.json',JSON.stringify(l,null,2))" \
-  && npm ci --no-audit --no-fund --registry=https://registry.npmjs.org
+RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
-RUN npm run generate
+RUN node node_modules/nuxt/bin/nuxt.mjs generate --dotenv .deploy-no-env
 
-# ===== 后端构建：安装依赖（含原生模块编译） =====
-FROM node:22-bookworm AS backend-build
+FROM ${NODE_IMAGE} AS backend-build
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /build/backend
+# ffmpeg-static 安装器检测此变量后不再重复下载二进制。
+ENV FFMPEG_BIN=/usr/bin/ffmpeg
 COPY backend/package.json backend/package-lock.json ./
-RUN node -e "const fs=require('fs');const l=JSON.parse(fs.readFileSync('package-lock.json'));for(const p of Object.values(l.packages||{}))delete p.resolved;fs.writeFileSync('package-lock.json',JSON.stringify(l,null,2))" \
-  && npm ci --no-audit --no-fund --registry=https://registry.npmjs.org
+RUN npm ci --no-audit --no-fund
 COPY backend/ ./
-# 运行时与既有服务器部署一致走 tsx（源码存在 bundler 风格无扩展名 import，tsc 产物 node 直跑不可行）；
-# tsx 是 devDependency，prune 后单独补装
-RUN npm prune --omit=dev && npm i tsx@^4.21.0 --no-save --no-audit --no-fund --registry=https://registry.npmjs.org
+RUN npm run typecheck && npm prune --omit=dev --no-audit --no-fund
 
-# ===== 运行时 =====
-FROM node:22-bookworm-slim
-ARG HUOBAO_VERSION=dev
-ENV NODE_ENV=production \
-    HUOBAO_VERSION=${HUOBAO_VERSION} \
-    PORT=5679 \
-    FFMPEG_BIN=/usr/bin/ffmpeg \
-    FFPROBE_BIN=/usr/bin/ffprobe \
-    HUOBAO_DATA_DIR=/app/data \
-    SQLITE_PATH=/app/data/huobao.sqlite3 \
-    WORKSPACE_PATH=/app/data/workspace \
-    FRONTEND_DIST=/app/frontend-dist
-
-# ffprobe-static 不包含 Linux ARM64 二进制；两个架构统一使用系统媒体工具。
-# 默认使用官方源，国内构建可传 --build-arg APT_MIRROR=http://mirrors.aliyun.com
-ARG APT_MIRROR=http://deb.debian.org
-RUN sed -i "s|http://deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources \
-  && apt-get -o Acquire::Retries=5 update \
-  && (apt-get -o Acquire::Retries=5 install -y --no-install-recommends ffmpeg ca-certificates \
-      || (sleep 2 && apt-get -o Acquire::Retries=5 install -y --fix-missing --no-install-recommends ffmpeg ca-certificates) \
-      || (sleep 3 && apt-get -o Acquire::Retries=5 install -y --fix-missing --no-install-recommends ffmpeg ca-certificates)) \
-  && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
-COPY --from=backend-build /build/backend/src ./backend/src
-COPY --from=backend-build /build/backend/node_modules ./backend/node_modules
-COPY --from=backend-build /build/backend/package.json ./backend/package.json
-COPY --from=backend-build /build/backend/tsconfig.json ./backend/tsconfig.json
-# workspace 模板（skills/prompts），entrypoint copy-once 到数据卷后可在线编辑
-COPY backend/workspace ./workspace-template
-COPY --from=frontend-build /build/frontend/.output/public ./frontend-dist
-COPY docker/entrypoint.sh ./entrypoint.sh
-RUN chmod +x ./entrypoint.sh && mkdir -p /app/data
-
-# 数据卷：SQLite + 生成的静态文件 + 可编辑 workspace
+FROM ${NODE_IMAGE} AS runtime
+ARG HUOBAO_VERSION=demo
+ENV NODE_ENV=production HUOBAO_VERSION=${HUOBAO_VERSION} PORT=5679 HOST=0.0.0.0 \
+    FFMPEG_BIN=/usr/bin/ffmpeg FFPROBE_BIN=/usr/bin/ffprobe \
+    HUOBAO_DATA_DIR=/app/data SQLITE_PATH=/app/data/huobao.sqlite3 \
+    STORAGE_PATH=/app/data/static WORKSPACE_PATH=/app/data/workspace \
+    FRONTEND_DIST=/app/frontend-dist DOTENV_CONFIG_PATH=/app/no-dotenv
+RUN --mount=type=cache,id=huobao-runtime-apt,target=/var/cache/apt,sharing=locked \
+    apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends ca-certificates \
+    && sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
+    ffmpeg fontconfig fonts-noto-cjk fonts-dejavu-core ca-certificates gosu \
+    && fc-cache -f && rm -rf /var/lib/apt/lists/*
+WORKDIR /app/backend
+COPY --from=backend-build /build/backend/node_modules ./node_modules
+COPY --from=backend-build /build/backend/src ./src
+COPY --from=backend-build /build/backend/scripts ./scripts
+COPY --from=backend-build /build/backend/package.json /build/backend/tsconfig.json ./
+COPY --from=frontend-build /build/frontend/.output/public /app/frontend-dist
+COPY backend/workspace/skills /app/workspace-template/skills
+COPY backend/workspace/prompts /app/workspace-template/prompts
+COPY docker/entrypoint.sh /app/entrypoint.sh
+COPY docker/runtime-env.cjs /app/runtime-env.cjs
+RUN chmod +x /app/entrypoint.sh && mkdir -p /app/data && chown node:node /app/data
 VOLUME ["/app/data"]
 EXPOSE 5679
-
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
-  CMD node -e "fetch('http://localhost:'+(process.env.PORT||5679)+'/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-
-ENTRYPOINT ["./entrypoint.sh"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+    CMD node -e "fetch('http://127.0.0.1:5679/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+ENTRYPOINT ["/app/entrypoint.sh"]
+# 单实例生产进程，无 watch；不自动迁移或创建管理员。
+CMD ["node", "--import", "tsx", "src/index.ts"]

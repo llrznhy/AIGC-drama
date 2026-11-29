@@ -1,0 +1,10 @@
+# 容器和 Linux 部署脚本不能带 CRLF。
+Dockerfile text eol=lf
+docker-compose.yml text eol=lf
+.dockerignore text eol=lf
+docker/*.sh text eol=lf
+docker/*.cjs text eol=lf
+deploy/*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+deploy/*.example text eol=lf
+deploy/testing/Dockerfile.* text eol=lf

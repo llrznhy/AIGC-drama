@@ -5,15 +5,13 @@ import type { Database } from 'better-sqlite3'
 import { asConnection, type Connection } from '../db/connection.js';
 import type { MiddlewareHandler } from 'hono'
 import { credentials, createAccount, hashPassword, verifyPassword, newSession, sessionUser, tokenHash, SESSION_TTL } from '../services/auth.js'
+import { csrfOriginAllowed, loginClientAddress, secureSessionCookie } from '../services/public-origin.js'
 
 export const COOKIE = 'huobao_session'
 // 开发代理保持浏览器原始 Origin；Electron 使用后端自身的 127.0.0.1 动态端口。
 export const csrf: MiddlewareHandler = async (c, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) return next()
-  const origin = c.req.header('origin')
-  const url = new URL(c.req.url)
-  const allowed = new Set([url.origin, 'http://localhost:3013', 'http://localhost:5679'])
-  if (!origin || !allowed.has(origin) || c.req.header('sec-fetch-site') === 'cross-site') {
+  if (!csrfOriginAllowed(c)) {
     return c.json({ code: 403, message: '请求来源校验失败' }, 403)
   }
   await next()
@@ -38,6 +36,7 @@ export function authRoutes(dbSource: Connection | Database) {
     // 不信任可伪造的 X-Forwarded-For；本地 Nuxt 代理共享限流额度。
     let ip = 'local'
     try { ip = getConnInfo(c).remote.address || ip } catch { /* in-process tests */ }
+    ip = loginClientAddress(c, ip)
     const now = Date.now()
     for (const [key, value] of buckets) if (value.until <= now) buckets.delete(key)
     const bucket = buckets.get(ip) || { count: 0, until: now + 15 * 60000 }
@@ -65,7 +64,7 @@ export function authRoutes(dbSource: Connection | Database) {
     if (!user || !valid || user.status !== 'active') return c.json({ code: 401, message: '邮箱或密码错误' }, 401)
     const old = getCookie(c, COOKIE)
     if (old) await db.run('DELETE FROM user_sessions WHERE token_hash=?', [tokenHash(old)])
-    setCookie(c, COOKIE, await newSession(db, user.id), { httpOnly: true, sameSite: 'Lax', secure: new URL(c.req.url).protocol === 'https:', path: '/', maxAge: SESSION_TTL })
+    setCookie(c, COOKIE, await newSession(db, user.id), { httpOnly: true, sameSite: 'Lax', secure: secureSessionCookie(c), path: '/', maxAge: SESSION_TTL })
     return c.json({ code: 200, data: { message: '登录成功' } })
   })
   app.get('/me', async (c ) => {
@@ -76,7 +75,7 @@ export function authRoutes(dbSource: Connection | Database) {
   app.post('/logout', async (c ) => {
     const token = getCookie(c, COOKIE)
     if (token) await db.run('DELETE FROM user_sessions WHERE token_hash=?', [tokenHash(token)])
-    setCookie(c, COOKIE, '', { httpOnly: true, sameSite: 'Lax', secure: new URL(c.req.url).protocol === 'https:', path: '/', maxAge: 0 })
+    setCookie(c, COOKIE, '', { httpOnly: true, sameSite: 'Lax', secure: secureSessionCookie(c), path: '/', maxAge: 0 })
     return c.json({ code: 200, data: { message: '已退出' } })
   })
   return app

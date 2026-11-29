@@ -121,6 +121,9 @@ test((process.env.TEST_DB_DRIVER || 'sqlite') + '：两家公司实际 HTTP 隔�
       fixtures.push({ cookie,company,configs,drama,episode,character,scene,prop,storyboard })
     }
     const [fa, fb] = fixtures
+    assert.equal((await request('/drama/'+fa.drama.id)).status,200)
+    assert.equal((await request('/api/v1/unknown-route','GET',undefined,a)).status,404)
+    assert.equal((await request('/static/missing-media.mp4','GET',undefined,platform)).status,404)
     const probe = execFileSync(process.execPath, ['--import','tsx','tests/tenant-agent-probe.ts',ca.id,String(fa.drama.id),String(fa.episode.id),String(fb.drama.id),String(fb.episode.id),String(fb.character.id),String(fb.storyboard.id)], {
       env: { ...process.env, DB_DRIVER:driver, SQLITE_PATH:file, HUOBAO_DATA_DIR:dir, STORAGE_PATH:path.join(dir,'static'), DOTENV_CONFIG_PATH:path.join(dir,'no-env-file') }, stdio:'pipe',
     })
@@ -220,6 +223,8 @@ test((process.env.TEST_DB_DRIVER || 'sqlite') + '：两家公司实际 HTTP 隔�
         assert.ok(record.localPath.startsWith(`static/tenants/${ca.id}/videos/`))
         assert.equal((await request('/'+record.localPath,'GET',undefined,member)).status,200)
         assert.equal((await request('/'+record.localPath,'GET',undefined,memberB)).status,403)
+        const range=await fetch(base+'/'+record.localPath,{headers:{Cookie:member,Range:'bytes=0-3'}})
+        assert.equal(range.status,206);assert.match(range.headers.get('content-range')!,/^bytes 0-3\//);assert.equal((await range.arrayBuffer()).byteLength,4)
         finished=true;break
       }
       assert.notEqual(record.status,'failed','模拟视频任务失败')

@@ -1,0 +1,27 @@
+{
+	email {$ACME_EMAIL}
+	admin off
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+				request>headers delete
+			}
+		}
+	}
+}
+
+{$DEMO_DOMAIN} {
+	# 不启用访问日志，避免签名媒体 URL 查询参数进入日志。
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+	reverse_proxy app:5679 {
+		header_up X-Huobao-Client-IP {remote_host}
+		# Agent 流式响应不缓冲；保留 Host、Range、Cookie 和 Set-Cookie。
+		flush_interval -1
+	}
+}

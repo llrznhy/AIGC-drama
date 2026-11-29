@@ -14,6 +14,10 @@ dist/
 # Environment
 .env
 .env.local
+/deploy/demo.env
+/deploy/secrets/
+/deploy/transfer/
+/deploy/backups/
 
 # Logs
 *.log

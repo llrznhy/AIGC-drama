@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import { publicOrigin } from './services/public-origin.js'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
@@ -53,7 +54,7 @@ app.use('/api/*', async (c, next) => {
 
 // Middleware
 app.use('*', cors({
-  origin: ['http://localhost:3013', 'http://localhost:5679'],
+  origin: publicOrigin() ? [publicOrigin()!] : ['http://localhost:3013', 'http://localhost:5679'],
   credentials: true,
 }))
 app.use('*', requestLogger)
@@ -90,6 +91,8 @@ api.route('/settings', settings)
 api.route('/server-update', serverUpdate)
 
 app.route('/api/v1', api)
+// API 和缺失媒体不能落入 SPA 的 index.html 回退。
+app.all('/api/*', c => c.json({ code: 404, message: '接口不存在' }, 404))
 
 // Serve static files (storage)
 // 生成的图片/视频按 uuid 命名、内容不变，标记为 immutable 让浏览器长缓存
@@ -98,6 +101,7 @@ app.use('/static/*', async (c, next) => {
   c.header('Cache-Control', 'private, no-store')
 })
 app.use('/static/*', serveStatic({ root: STORAGE_ROOT, rewriteRequestPath: value => value.replace(/^\/static/, '') }))
+app.all('/static/*', c => c.notFound())
 
 // Serve frontend (production build) — 桌面版由主进程注入 FRONTEND_DIST（resources/frontend）
 const distPath = process.env.FRONTEND_DIST || path.join(projectRoot, 'frontend', 'dist')

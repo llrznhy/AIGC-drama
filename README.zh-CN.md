@@ -604,37 +604,15 @@ server {
 
 > 媒体加载优化：生成图片时后端会自动产出 400px 缩略图（`*_thumb.webp`）供列表页加载，视频会抽取海报帧（`*_poster.jpg`）作为封面，前端仅在点开大图/播放时才加载原文件。历史存量文件可在 `backend/` 下执行 `npm run backfill-artwork` 一次性补齐。
 
-### 🐳 Docker 部署（含应用内更新）
+### 🐳 单机 HTTPS Demo 部署
 
-**方式一：预构建镜像（免克隆、免构建）**：多架构镜像（`linux/amd64` + `linux/arm64`），x86 服务器与 ARM 设备自动匹配
+当前根 Compose 使用应用、PostgreSQL 16、Caddy 三个服务，详见 [中文部署手册](docs/linux-https-demo.zh-CN.md)。只发布 HTTPS 代理端口，数据库和应用不直接对公网开放；媒体、数据库、提示词和技能均持久化。
 
-```bash
-docker pull huobao/huobao-drama:4.0.6
+阿里云香港 Ubuntu 22.04（2 核 4 GiB、预装 Docker）的首次部署，按 [Windows 本地与 Ubuntu 分步命令](docs/aliyun-ubuntu-first-deploy.zh-CN.md)执行；私有仓库使用只读 Deploy Key 获取。
 
-docker run -d \
-  --name huobao-drama \
-  -p 5679:5679 \
-  -v huobao-data:/app/data \
-  --restart unless-stopped \
-  huobao/huobao-drama:4.0.6
-```
+先配置域名和私有密码文件，构建 Node 22 镜像，显式迁移并交互初始化管理员，然后启动应用与代理。历史数据搬迁必须重新备份当前运行数据，不能默认使用早期验收快照。原上游预构建镜像不保证包含本分支的认证与租户改造，应构建自己的版本标签。
 
-**方式二：docker compose（源码构建 + Watchtower 应用内更新）**：根目录提供一体化 `Dockerfile`（前端 generate + 后端依赖/运行时三阶段，后端与服务器部署一致走 tsx）与 `docker-compose.yml`（应用 + Watchtower）：
-
-```bash
-# 1. 配置环境（Watchtower 令牌，app 与 watchtower 两侧必须一致）
-cp .env.example .env   # 修改 WATCHTOWER_TOKEN
-
-# 2. 构建并启动（发布时注入版本号，供「关于更新」比对）
-HUOBAO_VERSION=4.0.5 docker compose up -d --build
-
-# 3. 访问 http://localhost:5679
-```
-
-- **数据持久化**：命名卷 `huobao-data` 挂载 `/app/data`（SQLite + 生成的图片/视频 + workspace/skills，更新镜像不丢数据）
-- **应用内更新**：compose 自带 [Watchtower](https://containrrr.dev/watchtower/) sidecar（`--label-enable` 只更新标记容器，`--cleanup` 清旧镜像，每天自检一次）。设置页「关于更新」可检查新版本并「立即更新」——后端经 Watchtower HTTP API 触发，拉新镜像重建容器，几分钟后刷新页面即可
-- **手动模式**：`docker-compose.yml` 中删除 app 的 `HUOBAO_WATCHTOWER_*` 两个环境变量（或整个 watchtower 服务）后，「关于更新」退化为新版本提示 + 手动命令 `docker compose pull && docker compose up -d`
-- **发布镜像**：`docker buildx build --platform linux/amd64,linux/arm64 --build-arg HUOBAO_VERSION=x.y.z -t huobao/huobao-drama:x.y.z -t huobao/huobao-drama:latest --push .`，版本清单与桌面版共用 GitHub Releases 的 `latest.json`（可用 `HUOBAO_UPDATE_FEED` 覆盖）
+本方案不使用 Watchtower 或应用内自动更新，更新/回滚和备份恢复按手册执行。本地 SQLite 的 npm 运行能力继续保留。
 
 ---
 
@@ -642,7 +620,7 @@ HUOBAO_VERSION=4.0.5 docker compose up -d --build
 
 ### 后端
 
-- **运行时**: Node.js 20+
+- **运行时**: Node.js 22
 - **Web 框架**: Hono
 - **ORM**: Drizzle ORM + better-sqlite3（WAL 模式）
 - **AI Agent**: Mastra + AI SDK (OpenAI compatible)
