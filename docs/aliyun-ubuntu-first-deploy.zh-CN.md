@@ -1,5 +1,7 @@
 # 阿里云香港 Ubuntu 22.04 首次部署
 
+该流程已用于实际部署，已确认事实与仍待验收事项见[云端部署记录](deployment-record.zh-CN.md)。本页的操作步骤不代表每一项均已有云端验收证据。
+
 适用：2 核 4 GiB、40 GiB 系统盘、预装 Docker，单应用实例。代码分支 `feature/deployment`，应用、PostgreSQL 16、Caddy 三服务。以下命令由部署者主动执行，本次没有连接服务器。
 
 **域名尚未确定时，可以完成代码获取、镜像上传、数据库初始化；暂不启动公网 app/proxy，不用随意填的域名申请证书。** 确定域名并完成解析之后再继续 HTTPS 启动。示例中的 `demo.your-company.com`、`operator@your-company.com`、`SERVER_IP` 都需要替换。

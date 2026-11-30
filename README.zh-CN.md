@@ -1,5 +1,11 @@
 # 🎬 Huobao Drama - AI 短剧生成平台
 
+交付入口：[中文项目交付说明](docs/project-delivery.zh-CN.md) · [实际部署与排错记录](docs/deployment-record.zh-CN.md) · [首次部署命令](docs/aliyun-ubuntu-first-deploy.zh-CN.md)。
+
+Word 交付文件：[项目说明.docx](docs/project-delivery.zh-CN.docx) · [部署与排错记录.docx](docs/deployment-record.zh-CN.docx)。
+
+云端运行版本为 `404db24` / `huobao-demo:demo-001`；公网 HTTPS、浏览器登录与历史项目显示已由部署者确认。本次仓库收尾不会更新该云端版本，其他验收状态以部署记录为准。
+
 ## 公司租户模式（第二阶段，本地验收）
 
 一个租户代表一家公司。平台管理员创建公司并指定已注册用户为公司 owner；公司 owner/admin

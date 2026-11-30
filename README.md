@@ -1,5 +1,9 @@
 # 🎬 Huobao Drama — AI 短剧生成平台 / AI Short Drama Generation Platform
 
+本分支二次开发的范围、技术方案、实际部署结果及限制，见[中文项目交付说明](docs/project-delivery.zh-CN.md)与[云端部署记录](docs/deployment-record.zh-CN.md)。
+
+Word 交付文件：[项目说明.docx](docs/project-delivery.zh-CN.docx) · [部署与排错记录.docx](docs/deployment-record.zh-CN.docx)。
+
 <div align="center">
 
 **基于 TypeScript 全栈的 AI 短剧自动化生产平台**<br>

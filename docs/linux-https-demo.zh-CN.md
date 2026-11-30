@@ -1,5 +1,7 @@
 # 单台 Linux 服务器 HTTPS Demo 部署
 
+实际部署结果与排错见[云端部署记录](deployment-record.zh-CN.md)，整体改造和交付边界见[中文项目交付说明](project-delivery.zh-CN.md)。本手册提供操作方法，检查清单不等同于所有项目均已实际验收。
+
 本方案只运行应用（Nuxt 静态页面＋Hono）、PostgreSQL、Caddy 三个服务，保持单应用实例。没有 Redis、对象存储、Watchtower、Docker Socket 挂载或自动升级。部署代码位于 `feature/deployment` 分支；服务器应获取该分支并记录部署 commit，不能直接克隆旧 `feature/cloud-database` 分支就期待有这套配置。
 
 当前目标为阿里云香港 Ubuntu 22.04、2 核 4 GiB、40 GiB 系统盘，预装 Docker。首次部署按[针对该服务器的分步命令](aliyun-ubuntu-first-deploy.zh-CN.md)执行，区分 Windows 与 Ubuntu；优先本地构建 Linux/amd64 镜像后传输，减少服务器构建内存峰值。小规格只用于低并发 Demo，媒体生成会占用 CPU 和磁盘，不承诺负载或高可用能力。
@@ -163,9 +165,23 @@ cp -a /home/ubuntu/huobao-transfer/. deploy/transfer/
 chmod -R go-rwx deploy/transfer
 dc up -d --wait db
 dc run --rm --no-deps app node --import tsx scripts/pg-db.ts migrate
-dc run --rm --no-deps -v "$PWD/deploy/transfer:/transfer:ro" app node --import tsx scripts/pg-db.ts import /transfer/huobao.sqlite3
-dc run --rm --no-deps -v "$PWD/deploy/transfer:/transfer:ro" app node --import tsx scripts/pg-db.ts verify /transfer/huobao.sqlite3
+# 只读挂载保留源文件；用 root 复制后，实际导入仍由入口降权到 node。
+# 同一个临时容器中完成导入和比对，退出后临时副本自动移除。
+dc run --rm --no-deps --user root --entrypoint /bin/sh -v "$PWD/deploy/transfer:/transfer:ro" app -ec '
+  mkdir -p /tmp/huobao-import
+  cp /transfer/huobao.sqlite3 /tmp/huobao-import/huobao.sqlite3
+  for suffix in -wal -shm; do
+    if [ -f "/transfer/huobao.sqlite3$suffix" ]; then
+      cp "/transfer/huobao.sqlite3$suffix" "/tmp/huobao-import/huobao.sqlite3$suffix"
+    fi
+  done
+  chown -R node:node /tmp/huobao-import
+  /app/entrypoint.sh node --import tsx scripts/pg-db.ts import /tmp/huobao-import/huobao.sqlite3
+  /app/entrypoint.sh node --import tsx scripts/pg-db.ts verify /tmp/huobao-import/huobao.sqlite3
+'
 ```
+
+源必须是已经停写并完成一致性备份的文件，不能随意拼接运行库及不同时刻的 WAL。入口最终以 UID 1000 的 node 用户运行，宿主文件若仅 root 可读则不能由该用户直接导入；SQLite 的 WAL/共享内存访问还可能要求同目录可写。即使 importer 使用 `readonly: true`，也不保证任意只读挂载可打开 WAL 库。上面的 root 辅助容器只复制到可写 tmpfs 并转交所有权，实际 import/verify 仍以只读方式读取副本，不修改挂载的原备份。不要通过放宽整个数据目录权限解决问题。`verify` 要在目标尚未开放写入时执行，业务新增后不能再要求与旧源逐行一致。
 
 目标必须是新建空库；**不要执行 init-empty**。导入读取源副本的迁移版本，要求当前认证 v1＋公司 v2。若仍是 v1，先停下核对是否选错旧备份；如确需升级，只在另一份测试副本执行既有 `tenant-db migrate`，不得升级原库或原备份。主键、公司归属、账号哈希、必要密钥、业务关联由工具保留，失败整体回滚，不能跳过错误或清空旧库来绕过校验。
 
