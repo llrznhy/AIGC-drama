@@ -72,7 +72,7 @@ test('真实 Hono 服务使用临时库：管理员页面/API/媒体与普通用
     check.close()
     const media = await req('/static/private.txt', 'GET', undefined, cookie)
     assert.equal(media.status, 200); assert.match(media.headers.get('cache-control')!, /no-store/)
-    const account = { email: 'regular@example.test', password: 'regular-test-password' }
+    const account = { email: 'regular@example.test', password: 'Regular-test-password-29!' }
     assert.equal((await req('/api/v1/auth/register', 'POST', account)).status, 201)
     const regularLogin = await req('/api/v1/auth/login', 'POST', account)
     const regular = regularLogin.headers.get('set-cookie')!.split(';')[0]

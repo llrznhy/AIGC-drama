@@ -1,10 +1,11 @@
+import { PASSWORD_HINT } from '../src/services/password-policy.js'
 // 故意不加载 dotenv、不导入运行时 db/index，所有操作必须显式指定数据库路径。
 import Database from 'better-sqlite3'
 import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { migrateAuth, requireAuthMigration } from '../src/db/auth-migrations.js'
-import { createAccount, credentials } from '../src/services/auth.js'
+import { createAccount, accountCredentials } from '../src/services/auth.js'
 
 import { hiddenPassword } from './password.js'
 
@@ -25,13 +26,14 @@ async function main() {
     if (command === 'migrate') { migrateAuth(db); console.log('认证增量迁移完成'); return }
     requireAuthMigration(db)
     if (extra) throw new Error('管理员信息只能交互输入')
+    console.log(PASSWORD_HINT)
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     const email = await rl.question('管理员邮箱：')
     rl.close()
-    const password = await hiddenPassword('管理员密码（不回显，至少 12 位）：')
+    const password = await hiddenPassword('管理员密码（不回显，至少 8 位）：')
     const confirm = await hiddenPassword('再次输入密码：')
     if (password !== confirm) throw new Error('两次密码不同')
-    const value = credentials({ email, password })
+    const value = accountCredentials({ email, password })
     await createAccount(db, value.email, value.password, 'admin')
     console.log('平台管理员已创建')
   } finally { db.close() }

@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-export async function checkBrowser({origin,email,password,title,videoPath,root}){
+export async function checkBrowser({origin,email,password,title,videoPath,root,inspect}){
   const edge=process.env.EDGE_TEST_BIN || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
   if(!fs.existsSync(edge))return {verified:false,reason:'没有可用测试浏览器'}
   const profile=path.join(root,'browser-profile')
@@ -23,17 +23,20 @@ export async function checkBrowser({origin,email,password,title,videoPath,root})
     const evaluate=async expression=>{const response=await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(response.exceptionDetails)throw Error('浏览器脚本失败');return response.result?.value}
     const wait=async expression=>{for(let i=0;i<100;i++){if(await evaluate(expression))return;await sleep(100)}throw Error('浏览器状态超时')}
     await call('Page.enable');await call('Runtime.enable');await call('Security.enable')
-    await call('Security.setIgnoreCertificateErrors',{ignore:true})
+    if(origin.startsWith('https:'))await call('Security.setIgnoreCertificateErrors',{ignore:true})
     await call('Fetch.enable',{patterns:[{urlPattern:'*'}]})
     await call('Page.navigate',{url:origin+'/login'});await wait("Boolean(document.querySelector('input[type=password]'))")
     await evaluate(`(()=>{for(const [type,value]of [['email',${JSON.stringify(email)}],['password',${JSON.stringify(password)}]]){const input=document.querySelector('input[type='+type+']');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}))}document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));return true})()`)
     await wait(`location.pathname==='/' && document.body.innerText.includes(${JSON.stringify(title)})`)
     await call('Page.reload',{ignoreCache:true});await wait(`location.pathname==='/' && document.body.innerText.includes(${JSON.stringify(title)})`)
-    const playback=await evaluate(`new Promise(resolve=>{const video=document.createElement('video');video.muted=true;video.preload='auto';document.body.append(video);video.onerror=()=>resolve(false);video.onloadedmetadata=async()=>{try{await video.play();setTimeout(()=>{if(!video.videoWidth||video.currentTime<=0)return resolve(false);video.onseeked=()=>resolve(video.currentTime>=0.5);video.currentTime=0.6},350)}catch{resolve(false)}};video.src=${JSON.stringify(videoPath)};setTimeout(()=>resolve(false),8000)})`)
-    assert.equal(playback,true,'容器视频未能实际播放或跳转')
+    if(videoPath){
+      const playback=await evaluate(`new Promise(resolve=>{const video=document.createElement('video');video.muted=true;video.preload='auto';document.body.append(video);video.onerror=()=>resolve(false);video.onloadedmetadata=async()=>{try{await video.play();setTimeout(()=>{if(!video.videoWidth||video.currentTime<=0)return resolve(false);video.onseeked=()=>resolve(video.currentTime>=0.5);video.currentTime=0.6},350)}catch{resolve(false)}};video.src=${JSON.stringify(videoPath)};setTimeout(()=>resolve(false),8000)})`)
+      assert.equal(playback,true,'容器视频未能实际播放或跳转')
+    }
+    const additional=inspect?await inspect({evaluate,wait,call}):{}
     await evaluate("(()=>{const button=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('退出登录'));if(!button)throw Error('退出入口');button.click();return true})()")
     await wait("location.pathname==='/login'")
-    return {verified:true,loginAndRefresh:true,videoPlaybackAndSeek:true,logout:true,temporaryLocalCAException:true}
+    return {verified:true,loginAndRefresh:true,videoPlaybackAndSeek:!!videoPath,logout:true,temporaryLocalCAException:origin.startsWith('https:'),...additional}
   }finally{
     if(socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify({id:999999,method:'Browser.close'}));await sleep(200);socket.close()}
     if(child.exitCode===null)child.kill()

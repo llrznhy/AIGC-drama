@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "火宝ショートドラマ",
+    "title": "晓伴剧场",
     "updateAvailable": "新バージョン v{version} があります。「設定 → 更新について」でアップグレードできます"
   },
   "characterVoice": {
@@ -290,8 +290,8 @@
       "desc": "まず推奨テンプレートで設定を作成し、サービスタイプごとに微調整します。ワークベンチで話を作成する際に選択した画像・動画能力がロックされます。",
       "quickTitle": "火宝クイック設定",
       "recommended": "おすすめ",
-      "quickDesc": "Huobao API Key を入力すると、テキスト・画像・動画の 3 つの推奨設定を一括で書き込みます。",
-      "getKey": "Huobao API Key を取得",
+      "quickDesc": "FireMux API Key を入力すると、テキスト・画像・動画の 3 つの推奨設定を一括で書き込みます。",
+      "getKey": "FireMux API Key を取得",
       "regionCn": "国内",
       "regionCom": "海外",
       "applyQuick": "火宝設定を書き込む",
@@ -304,7 +304,7 @@
       "setDefault": "このタイプのデフォルトモデルに設定",
       "noBaseUrl": "Base URL 未設定",
       "test": "テスト",
-      "apiKeyRequired": "Huobao API Key を入力してください",
+      "apiKeyRequired": "FireMux API Key を入力してください",
       "quickApplied": "火宝クイック設定を書き込みました",
       "defaultModelSwitched": "デフォルト{type}モデルを {model} に切り替えました",
       "meta": {
@@ -933,13 +933,13 @@
       },
       "settings": {
         "title": "ステップ 1 · AI サービスを設定",
-        "desc": "すべての AI 機能に事前設定が必要です。「設定」ページで Huobao API キーを貼り、テキスト/画像/動画をワンクリック設定しましょう。"
+        "desc": "すべての AI 機能に事前設定が必要です。「設定」ページで FireMux API キーを貼り、テキスト/画像/動画をワンクリック設定しましょう。"
       }
     },
     "settings": {
       "quick": {
         "title": "最速セットアップ：クイック設定",
-        "desc": "Huobao API キーを貼り付けると推奨 3 設定（テキスト/画像/動画）を一括書き込み。接続テスト対応。"
+        "desc": "FireMux API キーを貼り付けると推奨 3 設定（テキスト/画像/動画）を一括書き込み。接続テスト対応。"
       },
       "nav": {
         "title": "すべてここに",

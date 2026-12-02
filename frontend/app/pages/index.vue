@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <!-- 紧凑头部：标题 + 统计 + 新建 一行 -->
+    <details class="card" style="padding:12px;margin-bottom:16px"><summary>创作指引 · 让灵感成幕，让故事发生。</summary><p>打开公司管理员准备的“示例｜晚归的灯”，或新建项目。依次编辑剧本、角色/场景、分镜，再生成图片、视频，最后合并/导出。</p><p>在工作台查看生成状态和失败原因，再决定重试。未配置模型请联系公司管理员。示例是预填内容，没有生成素材；人物一致性需人工审阅。</p></details>
     <div class="launcher-head">
       <div class="head-left">
         <h1 class="launcher-title">{{ t('index.hero.title') }}</h1>

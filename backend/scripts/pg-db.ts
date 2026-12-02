@@ -1,9 +1,10 @@
+import { PASSWORD_HINT } from '../src/services/password-policy.js'
 // 不加载 .env，不导入运行时数据库。必须主动设置 POSTGRES_URL。
 import { createInterface } from 'node:readline/promises'
 import { postgresConnection } from '../src/db/connection.js'
 import { migratePostgres, requirePostgresMigration, seedPostgres } from '../src/db/postgres-migrations.js'
 import { importSqlite } from '../src/db/postgres-import.js'
-import { createAccount, credentials } from '../src/services/auth.js'
+import { createAccount, accountCredentials } from '../src/services/auth.js'
 import { hiddenPassword } from './password.js'
 
 async function main() {
@@ -21,11 +22,12 @@ async function main() {
       await seedPostgres(db); console.log('空环境初始化完成'); return
     }
     if (!await db.get('SELECT 1 FROM auth_migrations WHERE version=2')) throw new Error('请先导入 SQLite 备份，或对新空环境执行 init-empty')
+    console.log(PASSWORD_HINT)
     const rl = createInterface({input:process.stdin,output:process.stdout})
     const email = await rl.question('管理员邮箱：'); rl.close()
-    const password = await hiddenPassword('管理员密码（不回显，至少12位）：')
+    const password = await hiddenPassword('管理员密码（不回显，至少8位）：')
     if (password !== await hiddenPassword('再次输入密码：')) throw new Error('密码不一致')
-    const input = credentials({email,password})
+    const input = accountCredentials({email,password})
     await createAccount(db,input.email,input.password,'admin')
     console.log('平台管理员已创建')
   } finally { await db.close() }

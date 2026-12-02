@@ -1,5 +1,7 @@
 # 🎬 Huobao Drama - AI 短剧生成平台
 
+`feature/xiaoban-theater` 本地产品改造为“晓伴剧场”，验收范围、原创示例和待确认项见 [晓伴剧场本地验收说明](docs/xiaoban-local-acceptance.zh-CN.md)。原项目来源及许可继续保留，企业使用授权需公司确认；拟申请域名不表示已上线。
+
 交付入口：[中文项目交付说明](docs/project-delivery.zh-CN.md) · [实际部署与排错记录](docs/deployment-record.zh-CN.md) · [首次部署命令](docs/aliyun-ubuntu-first-deploy.zh-CN.md)。
 
 Word 交付文件：[项目说明.docx](docs/project-delivery.zh-CN.docx) · [部署与排错记录.docx](docs/deployment-record.zh-CN.docx)。

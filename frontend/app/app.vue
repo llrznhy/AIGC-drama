@@ -8,6 +8,7 @@
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
+import { brand } from '../brand'
 import { Toaster, toast } from 'vue-sonner'
 import { useI18n } from 'vue-i18n'
 import MigrateOverlay from '~/components/MigrateOverlay.vue'
@@ -19,7 +20,7 @@ const { t } = useI18n()
 const { resolvedTheme } = useTheme()
 
 // 响应式文档标题（nuxt.config.ts 的静态 title 仅作 SSR/兜底）
-useHead(() => ({ title: t('app.title') }))
+useHead(() => ({ title: brand.name }))
 
 const bridge = useDesktopBridge()
 const { state, begin, update, end } = useMigrateState()

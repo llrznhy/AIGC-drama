@@ -1,3 +1,4 @@
+import { brand } from './brand'
 import { fileURLToPath } from 'node:url'
 
 export default defineNuxtConfig({
@@ -28,12 +29,12 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      title: '火宝短剧',
-      meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }],
+      title: brand.name,
+      meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }, { name: 'description', content: brand.description + '。' + brand.slogan }],
       link: [
         // v 参数用于 favicon 缓存穿透（浏览器对 favicon 缓存独立于 HTTP 缓存，换图必须 bump）
-        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon.png?v=20261002' },
-        { rel: 'shortcut icon', type: 'image/png', href: '/favicon.png?v=20261002' },
+        { rel: 'icon', type: 'image/svg+xml', sizes: '32x32', href: '/xiaoban.svg' },
+        { rel: 'shortcut icon', type: 'image/svg+xml', href: '/xiaoban.svg' },
       ],
     },
   },

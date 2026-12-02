@@ -1,5 +1,5 @@
 <template>
-  <main class="auth-shell"><section class="auth-card"><h1>火宝短剧</h1><slot /></section></main>
+  <main class="auth-shell"><section class="auth-card"><h1>{{ brand.name }}</h1><p>{{ brand.slogan }}</p><p>{{ brand.description }}</p><slot /><SourceNotice /></section></main>
 </template>
 <style scoped>
 .auth-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--surface-base, var(--bg-base)); }
@@ -9,3 +9,7 @@
 .auth-card :deep(.auth-error) { color: var(--danger, #c93434); }
 .auth-card :deep(p) { margin-top: 18px; line-height: 1.7; }
 </style>
+
+<script setup lang="ts">
+import { brand } from "../../brand"
+</script>

@@ -5,12 +5,12 @@
       <div class="header-left">
         <button class="brand" @click="navigateTo('/')">
           <div class="brand-mark">
-            <img v-if="showBrandImage" :src="brandLogo" alt="火宝短剧" class="brand-logo" @error="showBrandImage = false" />
-            <span v-else class="brand-fallback">火</span>
+            <img v-if="showBrandImage" :src="brandLogo" :alt="brand.name" class="brand-logo" @error="showBrandImage = false" />
+            <span v-else class="brand-fallback">晓</span>
           </div>
           <div class="brand-text">
-            <span class="brand-name">火宝短剧</span>
-            <span class="brand-sub">Huobao Shorts</span>
+            <span class="brand-name">{{ brand.name }}</span>
+            <span class="brand-sub">{{ brand.description }}</span>
           </div>
         </button>
       </div>
@@ -27,16 +27,7 @@
       </nav>
 
       <div class="header-right">
-        <a
-          class="github-link"
-          href="https://github.com/chatfire-AI/huobao-drama"
-          target="_blank"
-          rel="noopener"
-          aria-label="GitHub"
-          title="GitHub"
-        >
-          <Github :size="15" :stroke-width="1.8" />
-        </a>
+
         <AuthAccount /><ThemeToggle />
         <LocaleSwitcher />
       </div>
@@ -45,7 +36,7 @@
     <!-- AI 服务未配置引导横幅(缺任一类型即提示) -->
     <div v-if="missingConfigLabels.length" class="config-banner">
       <TriangleAlert :size="14" :stroke-width="1.8" />
-      <span>{{ t('layout.banner.missing', { types: missingConfigLabels.join(t('common.listJoin')) }) }}</span>
+      <span>{{ t('layout.banner.missing', { types: missingConfigLabels.join(t('common.listJoin')) }) }} · 请联系公司管理员配置模型</span>
       <NuxtLink to="/settings" class="config-banner-link">{{ t('layout.banner.goSettings') }}</NuxtLink>
     </div>
 
@@ -56,10 +47,11 @@
 </template>
 
 <script setup>
-import { LayoutGrid, Settings, TriangleAlert, Github } from 'lucide-vue-next'
+import { LayoutGrid, Settings, TriangleAlert } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { aiConfigAPI } from '~/composables/useApi'
-import brandLogo from '~/assets/brand-logo.png'
+import { brand } from '../../brand'
+const brandLogo = '/xiaoban.svg'
 
 const { t, locale } = useI18n()
 const route = useRoute()

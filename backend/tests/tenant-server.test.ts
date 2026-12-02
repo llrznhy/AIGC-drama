@@ -59,7 +59,7 @@ test((process.env.TEST_DB_DRIVER || 'sqlite') + '：两家公司实际 HTTP 隔�
     assert.equal(response.status, expected, `${method} ${url}: ${JSON.stringify(json)}`)
     return json.data
   }
-  async function login(email: string, password = 'regular-test-password') {
+  async function login(email: string, password = 'Regular-test-password-29!') {
     const response = await request('/api/v1/auth/login', 'POST', { email, password })
     assert.equal(response.status, 200)
     return response.headers.get('set-cookie')!.split(';')[0]
@@ -74,10 +74,10 @@ test((process.env.TEST_DB_DRIVER || 'sqlite') + '：两家公司实际 HTTP 隔�
     }
     assert.ok(ready)
     for (const email of ['a@example.test','b@example.test','member@example.test','member-b@example.test']) {
-      assert.equal((await request('/api/v1/auth/register', 'POST', { email, password: 'regular-test-password' })).status, 201)
+      assert.equal((await request('/api/v1/auth/register', 'POST', { email, password: 'Regular-test-password-29!' })).status, 201)
     }
     assert.equal((await request('/api/v1/dramas')).status,401)
-    assert.equal((await request('/api/v1/auth/register','POST',{email:'a@example.test',password:'regular-test-password'})).status,409)
+    assert.equal((await request('/api/v1/auth/register','POST',{email:'a@example.test',password:'Regular-test-password-29!'})).status,409)
     assert.equal((await request('/api/v1/auth/login','POST',{email:'a@example.test',password:'wrong-test-password'})).status,401)
     const temporary = await login('member-b@example.test')
     assert.equal((await request('/api/v1/auth/logout','POST',{},temporary)).status,200)

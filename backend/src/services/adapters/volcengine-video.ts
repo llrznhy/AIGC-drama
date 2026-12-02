@@ -1,11 +1,10 @@
 /**
  * 火山引擎 Seedance 2.0 视频生成 Adapter
- * 端点: /api/v3/contents/generations/tasks (注意 /api/v3 前缀)
- * 响应: { id: "task-xxx" } -> 轮询获取状态
- *
- * 仅支持 Doubao Seedance 2.0+ 系列模型，生成模式只保留多模态参考:
- * - reference   多模态参考（≤9 reference_image + ≤3 reference_video + ≤3 reference_audio + 可选文本）
- *   有参考音频时至少包含 1 个参考图片或视频
+ * 本仓库当前兼容端点为 /videos 和 /videos/:id，不是原厂 /api/v3 接口。
+ * 响应: { id: "task-xxx" } -> 轮询获取状态；亦支持同步 video_url。
+ * 当前实际发送纯文生视频 prompt/mode/aspect_ratio 等参数。
+ * 保留的参考素材校验/content 构造不代表请求携带素材：目前不发送 content，
+ * 绑定参考图、视频和音频时会告警。不能把结构测试或 UI 选项当成多模态生效。
  */
 import type {
   VideoProviderAdapter,

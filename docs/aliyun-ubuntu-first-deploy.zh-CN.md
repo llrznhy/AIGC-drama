@@ -135,7 +135,7 @@ dc run --rm --no-deps app node --import tsx scripts/pg-db.ts init-empty
 dc run --rm --no-deps app node --import tsx scripts/pg-db.ts init-admin
 ```
 
-管理员命令必须在交互 SSH 终端中运行，**不加 `-T`**；输入邮箱、至少 12 位密码并确认，密码不回显、不通过参数传递。管理员邮箱由你输入，没有默认管理员。
+管理员命令必须在交互 SSH 终端中运行，**不加 `-T`**；输入邮箱、至少 8 位密码并确认，密码不回显、不通过参数传递。管理员邮箱由你输入，没有默认管理员。
 
 若搬迁本机已有数据，**不执行 init-empty**，按[完整手册 4B](linux-https-demo.zh-CN.md#4b-搬迁现有运行数据与-4a-二选一)先停止本地所有写入、重新备份当前 SQLite/媒体/工作区，再显式 migrate/import/verify。不能把旧验收备份当最新数据；数据库导入不会搬迁媒体文件。已导入的管理员可继续使用，无需重复初始化。
 

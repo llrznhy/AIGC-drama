@@ -6,6 +6,8 @@ import { asConnection, type Connection } from '../db/connection.js';
 import type { MiddlewareHandler } from 'hono'
 import { credentials, createAccount, hashPassword, verifyPassword, newSession, sessionUser, tokenHash, SESSION_TTL } from '../services/auth.js'
 import { csrfOriginAllowed, loginClientAddress, secureSessionCookie } from '../services/public-origin.js'
+import { accountCredentials } from '../services/auth.js'
+import { PasswordPolicyError, passwordMessage } from '../services/password-policy.js'
 
 export const COOKIE = 'huobao_session'
 // 开发代理保持浏览器原始 Origin；Electron 使用后端自身的 127.0.0.1 动态端口。
@@ -47,7 +49,7 @@ export function authRoutes(dbSource: Connection | Database) {
   })
   app.post('/register', async (c ) => {
     let value
-    try { value = credentials(await c.req.json()) } catch { return c.json({ code: 400, message: '请输入有效邮箱和 12 位以上、最多 256 字节的密码' }, 400) }
+    try { value = accountCredentials(await c.req.json()) } catch (error) { return c.json({ code: 400, message: error instanceof PasswordPolicyError ? passwordMessage(error.issue, c.req.header('accept-language') || 'zh') : '请输入有效邮箱和密码' }, 400) }
     try { await createAccount(db, value.email, value.password) }
     catch (e: unknown) {
       if (e&& typeof e === 'object' && 'code' in e && ['SQLITE_CONSTRAINT_UNIQUE','23505'].includes(String(e.code) ))
@@ -58,7 +60,7 @@ export function authRoutes(dbSource: Connection | Database) {
   })
   app.post('/login', async (c ) => {
     let value
-    try { value = credentials(await c.req.json()) } catch { return c.json({ code: 400, message: '登录信息格式不正确' }, 400) }
+    try { value = credentials(await c.req.json()) } catch (error) { return c.json({ code: 400, message: error instanceof PasswordPolicyError ? passwordMessage(error.issue,c.req.header('accept-language') || 'zh') : '登录信息格式不正确' }, 400) }
     const user = await db.get('SELECT id,password_hash,status FROM users WHERE email=?', [value.email]) as any
     const valid = await verifyPassword(value.password, user?.password_hash || await dummy)
     if (!user || !valid || user.status !== 'active') return c.json({ code: 401, message: '邮箱或密码错误' }, 401)

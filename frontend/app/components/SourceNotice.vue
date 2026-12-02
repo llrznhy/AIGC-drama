@@ -1,0 +1,1 @@
+<template><details style="font-size:12px;color:var(--text-3);margin-top:12px"><summary>来源与许可</summary><p>晓伴剧场基于 Huobao Drama 二次开发，新增公司权限、数据库与部署改造。原项目版权与 CC BY-NC-SA 4.0 声明保留。</p><a href="https://github.com/chatfire-AI/huobao-drama" target="_blank" rel="noopener noreferrer">原项目来源（许可署名）</a></details></template>

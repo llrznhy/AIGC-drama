@@ -1,0 +1,12 @@
+# 需要 Compose >=2.24.4 支持 !override。仅供同机公司网关回源。
+services:
+  app:
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?填写实际外部 HTTPS Origin（可带公开端口）}
+      PUBLIC_BASE_URL: ${PUBLIC_ORIGIN:?填写实际外部 HTTPS Origin}
+  proxy:
+    ports: !override ['127.0.0.1:8080:8080']
+    volumes:
+      - ./deploy/Caddyfile.gateway:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config

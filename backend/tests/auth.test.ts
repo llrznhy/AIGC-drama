@@ -38,7 +38,7 @@ test('增量迁移、注册会话、CSRF 与管理员业务边界', async () => 
     for (const url of ['/api/v1/dramas', '/api/v1/ai-configs', '/static/history.png']) assert.equal((await request(url)).status, 401)
     assert.equal((await request('/api/v1/health')).status, 200)
     assert.equal((await request('/api/v1/auth/register', 'POST', { email: 'bad', password: 'x' })).status, 400)
-    const account = { email: 'User@Example.test', password: 'regular-test-password', platform_role: 'admin' }
+    const account = { email: 'User@Example.test', password: 'Regular-test-password-29!', platform_role: 'admin' }
     assert.equal((await request('/api/v1/auth/register', 'POST', account)).status, 201)
     assert.equal((await request('/api/v1/auth/register', 'POST', account)).status, 409)
     assert.equal((await request('/api/v1/auth/login', 'POST', { ...account, password: 'incorrect-password' })).status, 401)

@@ -6,6 +6,7 @@
     <section v-for="workspace in workspaces" :key="workspace.id" class="card company-card">
       <div class="panel-heading"><div><h2>{{ workspace.name }}</h2><p class="panel-description">我的权限 <span class="role-badge">{{ companyRoleLabel(workspace.role) }}</span></p></div>
       <div class="panel-actions"><button class="btn" @click="switchTo(workspace.id)">进入公司</button>
+      <button v-if="['owner','admin'].includes(workspace.role)" class="btn" @click="prepareDemo(workspace.id)">准备原创示例</button>
       <button v-if="['owner','admin'].includes(workspace.role)" class="btn btn-primary" @click="loadMembers(workspace.id)">{{ selected === workspace.id ? '刷新成员' : '管理成员' }}</button></div></div>
       <template v-if="['owner','admin'].includes(workspace.role)">
         <div v-if="selected === workspace.id" class="member-panel">
@@ -27,6 +28,10 @@
   </main>
 </template>
 <script setup lang="ts">
+async function prepareDemo(id: string) {
+  try { const result = await api.post(`/companies/${id}/demo`, {}); window.alert(result.created ? '示例已准备，请进入该公司打开“示例｜晚归的灯”。未生成任何图片或视频。' : '示例已存在，未覆盖原项目。') }
+  catch (e: unknown) { error.value = e instanceof Error ? e.message : '示例准备失败' }
+}
 import { api } from '~/composables/useApi'
 import { announceWorkspaceChange } from '~/utils/workspace-session'
 import { companyRoleLabel, userStatusLabel } from '~/utils/roles'

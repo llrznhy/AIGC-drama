@@ -69,7 +69,12 @@ try{
   touched=true
   dc(project,['up','-d','--wait','--wait-timeout','120','db'])
   for(const command of ['migrate','init-empty'])dc(project,['run','-T','--rm','--no-deps','app','node','--import','tsx','scripts/pg-db.ts',command])
-  const password=randomBytes(24).toString('hex'),adminEmail='platform@example.test'
+  if(process.env.DOCKER_TEST_DEMO==='1'){
+    const check=fs.readFileSync(path.join(repo,'backend/scripts/check-demo-runtime.mjs'),'utf8')
+    dc(project,['run','-T','--rm','--no-deps','-e','DEMO_RUNTIME_TEST=1','app','node','--import','tsx','--input-type=module','-e',check])
+    report.postgresDemoConcurrencyAndRollback=true
+  }
+  const password=randomBytes(24).toString('hex')+'Aa1!',adminEmail='platform@example.test'
   const adminCode="import fs from 'node:fs';import{database}from './src/db/index.ts';import{createAccount}from './src/services/auth.ts';const input=JSON.parse(fs.readFileSync(0,'utf8'));await createAccount(database,input.email,input.password,'admin');await database.close()"
   dc(project,['run','-T','--rm','--no-deps','app','node','--import','tsx','--input-type=module','-e',adminCode],JSON.stringify({email:adminEmail,password}))
   dc(project,['up','-d','--wait','--wait-timeout','120','app','proxy'])

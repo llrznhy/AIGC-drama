@@ -21,6 +21,11 @@
     "scripts/history-acceptance-browser.ts",
     "tests/deployment.test.ts",
     "tests/deployment-proxy.test.ts",
-    "tests/deployment-backup.test.ts"
+    "tests/deployment-backup.test.ts",
+    "tests/demo-project.test.ts",
+    "tests/password-policy.test.ts",
+    "tests/password-registration.test.ts",
+    "tests/bayes-compatibility.test.ts",
+    "scripts/xiaoban-local.ts"
   ]
 }

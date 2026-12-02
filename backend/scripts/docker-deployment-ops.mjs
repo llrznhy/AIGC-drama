@@ -31,7 +31,7 @@ async function initAdminTTY(container,email,password){
     const req=http.request({socketPath,path:'/exec/'+exec.Id+'/start',method:'POST',headers:{'Content-Type':'application/json',Connection:'Upgrade',Upgrade:'tcp'}},()=>{clearTimeout(timer);reject(Error('Docker TTY 未进入交互模式'))})
     req.on('upgrade',(_res,socket,head)=>{
       stream=socket
-      const receive=part=>{text+=part.toString('utf8');if(stage===0&&text.includes('管理员邮箱：')){stage++;socket.write(email+'\r')}else if(stage===1&&text.includes('至少12位）：')){stage++;socket.write(password+'\r')}else if(stage===2&&text.includes('再次输入密码：')){stage++;socket.write(password+'\r')}}
+      const receive=part=>{text+=part.toString('utf8');if(stage===0&&text.includes('管理员邮箱：')){stage++;socket.write(email+'\r')}else if(stage===1&&text.includes('至少8位）：')){stage++;socket.write(password+'\r')}else if(stage===2&&text.includes('再次输入密码：')){stage++;socket.write(password+'\r')}}
       socket.on('data',receive);socket.on('error',()=>{clearTimeout(timer);reject(Error('管理员 TTY 连接失败'))});socket.on('end',()=>{clearTimeout(timer);resolve(text)});if(head.length)receive(head)
     })
     req.on('error',()=>{clearTimeout(timer);reject(Error('Docker TTY 启动失败'))});req.end(JSON.stringify({Detach:false,Tty:true}))
@@ -65,7 +65,7 @@ try{
   dc(project,['up','-d','--wait','db'])
   for(const command of ['migrate','init-empty'])dc(project,['run','-T','--rm','--no-deps','app','node','--import','tsx','scripts/pg-db.ts',command])
   dc(project,['up','-d','--wait','app'])
-  const container=dc(project,['ps','-q','app']).trim(),email='tty@example.test',password=randomBytes(24).toString('hex')
+  const container=dc(project,['ps','-q','app']).trim(),email='tty@example.test',password=randomBytes(24).toString('hex')+'Aa1!'
   await initAdminTTY(container,email,password)
   result.interactiveAdminCreatedWithoutEcho=true
   const seed="const fs=require('fs');fs.writeFileSync('/app/data/static/ops-fixture.txt','synthetic-media');fs.writeFileSync('/app/data/workspace/prompts/ops-fixture.md','synthetic-prompt');fs.mkdirSync('/app/data/workspace/skills/ops-fixture',{recursive:true});fs.writeFileSync('/app/data/workspace/skills/ops-fixture/SKILL.md','synthetic-skill')"

@@ -2,7 +2,7 @@
   <h2>登录</h2>
   <form @submit.prevent="submit">
     <label>邮箱<input v-model="email" class="input" type="email" autocomplete="username" required maxlength="254"></label>
-    <label>密码<input v-model="password" class="input" type="password" autocomplete="current-password" required minlength="12"></label>
+    <label>密码<input v-model="password" class="input" type="password" autocomplete="current-password" required minlength="8"></label>
     <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
     <button class="btn btn-primary" :disabled="busy">{{ busy ? '登录中…' : '登录' }}</button>
   </form>

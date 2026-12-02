@@ -1,3 +1,4 @@
+import { initializeDemo } from '../services/demo-project.js';
 import { type Context, Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { randomUUID } from 'node:crypto';
@@ -33,6 +34,7 @@ export function companyRoutes(dbSource: Connection | Database) {
             fail(403, '仅公司 owner/admin 可管理成员');
         return membership.role;
     };
+    app.post('/companies/:id/demo', async c => { const id=c.req.param('id'); await manager(c,id); return c.json({data:await initializeDemo(db,id)}); });
     app.get('/workspaces', async (c) => c.json({ data: await db.all(`SELECT t.id,t.name,m.role FROM tenants t JOIN tenant_memberships m ON t.id=m.tenant_id
     WHERE m.user_id=? AND t.kind='company' ORDER BY t.created_at,t.id`, [(await user(c)).id]) }));
     app.post('/workspaces/switch', async (c) => {

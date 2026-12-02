@@ -2,6 +2,15 @@ import { randomBytes, randomUUID, createHash, scrypt as scryptCallback, timingSa
 import type { Database } from 'better-sqlite3';
 import { asConnection, type Connection } from '../db/connection.js';
 import { HISTORY_TENANT } from '../db/tenant-migrations.js';
+import { passwordIssue, PasswordPolicyError } from './password-policy.js';
+export function accountCredentials(value: unknown) {
+    if (value && typeof value === 'object' && 'password' in value && typeof value.password === 'string') {
+        const issue = passwordIssue(value.password);
+        if (issue) throw new PasswordPolicyError(issue);
+    }
+    const input = credentials(value);
+    return input;
+}
 const scrypt = (password: string, salt: string) => new Promise<Buffer>((resolve, reject) => {
     scryptCallback(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }, (error, key) => error ? reject(error) : resolve(key));
 });
@@ -11,9 +20,10 @@ export function credentials(value: unknown) {
     const input = value && typeof value === 'object' ? value as Record<string, unknown> : {};
     const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
     const password = input?.password;
+    if (typeof password === 'string' && Buffer.byteLength(password, 'utf8') > 256) throw new PasswordPolicyError('long');
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-        typeof password !== 'string' || password.length < 12 || Buffer.byteLength(password) > 256) {
-        throw new Error('请输入有效邮箱和 12 位以上、最多 256 字节的密码');
+        typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password, 'utf8') > 256) {
+        throw new Error('邮箱或密码格式不正确');
     }
     return { email, password };
 }
